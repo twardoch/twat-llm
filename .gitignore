@@ -315,3 +315,7 @@ __version__.py
 _private
 VERSION.txt
 dist/
+
+# Local coding-agent session files
+/.omc/
+/.specstory/

@@ -21,6 +21,13 @@ build-backend = "hatchling.build" # Use Hatchling as the build backend
 # Configures the build process, specifying which packages to include and
 # how to handle versioning.
 #------------------------------------------------------------------------------
+[tool.hatch.build]
+exclude = [
+    "AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md",
+    "GEMINI.md", "copilot-instructions.md", ".cursorrules", ".cursor/rules/",
+    ".omc/", ".specstory/",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/twat_llm"]
 
