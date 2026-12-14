@@ -10,8 +10,8 @@
 #------------------------------------------------------------------------------
 [build-system]
 requires = [
-    "hatchling>=1.27.0", # Core build backend for Hatch
-    "hatch-vcs>=0.4.0", # Version Control System plugin for Hatch
+  "hatchling>=1.27.0", # Core build backend for Hatch
+  "hatch-vcs>=0.4.0",  # Version Control System plugin for Hatch
 
 ]
 build-backend = "hatchling.build" # Use Hatchling as the build backend
@@ -23,9 +23,16 @@ build-backend = "hatchling.build" # Use Hatchling as the build backend
 #------------------------------------------------------------------------------
 [tool.hatch.build]
 exclude = [
-    "AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md",
-    "GEMINI.md", "copilot-instructions.md", ".cursorrules", ".cursor/rules/",
-    ".omc/", ".specstory/",
+  "AGENTS.md",
+  "AGENTS.override.md",
+  "CLAUDE.md",
+  "CLAUDE.local.md",
+  "GEMINI.md",
+  "copilot-instructions.md",
+  ".cursorrules",
+  ".cursor/rules/",
+  ".omc/",
+  ".specstory/",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -44,27 +51,27 @@ requires-python = ">=3.10" # Minimum Python version required
 license = "MIT"
 keywords = ["llm", "ai", "nlp", "text-processing"]
 classifiers = [
-    "Development Status :: 4 - Beta",
-    "Programming Language :: Python",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: Implementation :: CPython",
-    "Programming Language :: Python :: Implementation :: PyPy",
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
 ]
 # Runtime Dependencies
 dependencies = [
-    "twat>=1.8.1", # Main twat package
-    "pydantic>=2.0.0", # For data validation and settings management
-    "pydantic-settings>=2.0.0", # For settings management (e.g., .env files)
-    "rich>=13.0.0", # For rich text and beautiful formatting in the terminal
-    "httpx>=0.25.0", # HTTP client for making API requests
-    "llm>=0.8", # LLM library by Simon Willison
-    "Pillow>=9.0.0", # For image processing (PIL)
-    "tenacity>=8.0.0", # For retrying operations
-    "fire>=0.5.0", # Google Fire for CLI generation
-    "loguru>=0.6.0", # Structured logging
-    # "opencv-python-headless>=4.0.0" # Removed for MVP streamlining; was for video processing
+  "twat>=1.8.1",              # Main twat package
+  "pydantic>=2.0.0",          # For data validation and settings management
+  "pydantic-settings>=2.0.0", # For settings management (e.g., .env files)
+  "rich>=13.0.0",             # For rich text and beautiful formatting in the terminal
+  "httpx>=0.25.0",            # HTTP client for making API requests
+  "llm>=0.8",                 # LLM library by Simon Willison
+  "Pillow>=9.0.0",            # For image processing (PIL)
+  "tenacity>=8.0.0",          # For retrying operations
+  "fire>=0.5.0",              # Google Fire for CLI generation
+  "loguru>=0.6.0",            # Structured logging
+  # "opencv-python-headless>=4.0.0" # Removed for MVP streamlining; was for video processing
 ]
 
 # Project Authors
@@ -84,13 +91,13 @@ llm = "twat_llm"
 
 # CLI scripts — top-level dispatcher + per-leaf dashed entries
 [project.scripts]
-twat-llm            = "twat_llm.__main__:main"
-twat-llm-ask        = "twat_llm.__main__:cmd_ask"
-twat-llm-complete   = "twat_llm.__main__:cmd_complete"
-twat-llm-ask-batch  = "twat_llm.__main__:cmd_ask_batch"
-twat-llm-ask-chain  = "twat_llm.__main__:cmd_ask_chain"
+twat-llm = "twat_llm.__main__:main"
+twat-llm-ask = "twat_llm.__main__:cmd_ask"
+twat-llm-complete = "twat_llm.__main__:cmd_complete"
+twat-llm-ask-batch = "twat_llm.__main__:cmd_ask_batch"
+twat-llm-ask-chain = "twat_llm.__main__:cmd_ask_chain"
 twat-llm-list-models = "twat_llm.__main__:cmd_list_models"
-twat-llm-version    = "twat_llm.__main__:cmd_version"
+twat-llm-version = "twat_llm.__main__:cmd_version"
 
 #------------------------------------------------------------------------------
 # OPTIONAL DEPENDENCIES
@@ -99,43 +106,41 @@ twat-llm-version    = "twat_llm.__main__:cmd_version"
 [project.optional-dependencies]
 # Testing tools and frameworks
 test = [
-    "pytest>=8.3.4",
-    "pytest-cov>=6.0.0",
-    "pytest-xdist>=3.6.1", # For parallel test execution
-    "pytest-benchmark[histogram]>=5.1.0", # For performance testing
+  "pytest>=8.3.4",
+  "pytest-cov>=6.0.0",
+  "pytest-xdist>=3.6.1",                # For parallel test execution
+  "pytest-benchmark[histogram]>=5.1.0", # For performance testing
 ]
 # Development tools
 dev = [
-    "pre-commit>=4.1.0", # Git pre-commit hooks
-    "ruff>=0.9.6", # Fast Python linter
-    "mypy>=1.15.0", # Static type checker
-    "types-Pillow", # Type stubs for Pillow
-    # "types-tenacity", # Type stubs for tenacity - Removed temporarily to resolve uv issue
-    # Consider adding cv2-stubs if specific typing issues persist with opencv
-    # Consider adding types-fire if CLI typing issues persist
+  "pre-commit>=4.1.0", # Git pre-commit hooks
+  "ruff>=0.9.6",       # Fast Python linter
+  "mypy>=1.15.0",      # Static type checker
+  "types-Pillow",      # Type stubs for Pillow
+  # "types-tenacity", # Type stubs for tenacity - Removed temporarily to resolve uv issue
+  # Consider adding cv2-stubs if specific typing issues persist with opencv
+  # Consider adding types-fire if CLI typing issues persist
 ]
 
 docs = [
-    "mkdocs>=1.6.0",
-    "mkdocs-material>=9.5.0",
-    "mkdocstrings[python]>=0.27.0",
+  "mkdocs>=1.6.0",
+  "mkdocs-material>=9.5.0",
+  "mkdocstrings[python]>=0.27.0",
 ]
 # All optional dependencies combined
 all = [
-    "twat>=1.8.1",
-    "llm>=0.8",
-    "Pillow>=9.0.0",
-    "tenacity>=8.0.0",
-    "opencv-python-headless>=4.0.0",
-    "twat-fs[all]>=2.7.7",
+  "twat>=1.8.1",
+  "llm>=0.8",
+  "Pillow>=9.0.0",
+  "tenacity>=8.0.0",
+  "opencv-python-headless>=4.0.0",
+  "twat-fs[all]>=2.7.7",
 ]
 #------------------------------------------------------------------------------
 # HATCH CONFIGURATION
 # Configuration for the Hatch build system and environments.
 #------------------------------------------------------------------------------
-fs = [
-    "twat-fs[all]>=2.7.7",
-]
+fs = ["twat-fs[all]>=2.7.7"]
 [tool.hatch.version]
 source = "vcs"
 
@@ -147,10 +152,10 @@ version-file = "src/twat_llm/__version__.py"
 
 [tool.hatch.envs.default]
 dependencies = [
-    "pytest", # Testing framework
-    "pytest-cov", # Coverage reporting
-    "mypy>=1.15.0", # Static type checker
-    "ruff>=0.9.6", # Fast Python linter
+  "pytest",       # Testing framework
+  "pytest-cov",   # Coverage reporting
+  "mypy>=1.15.0", # Static type checker
+  "ruff>=0.9.6",  # Fast Python linter
 
 ]
 
@@ -166,8 +171,8 @@ python = ["3.10", "3.11", "3.12"]
 [tool.hatch.envs.lint]
 detached = true # Run in isolated environment
 dependencies = [
-    "mypy>=1.15.0", # Static type checker
-    "ruff>=0.9.6", # Fast Python linter
+  "mypy>=1.15.0", # Static type checker
+  "ruff>=0.9.6",  # Fast Python linter
 
 ]
 
@@ -188,59 +193,59 @@ line-length = 120
 
 [tool.ruff.lint]
 select = [
-    "A",
-    "ARG",
-    "B",
-    "C",
-    "DTZ",
-    "E",
-    "EM",
-    "F",
-    "FBT",
-    "I",
-    "ICN",
-    "ISC",
-    "N",
-    "PLC",
-    "PLE",
-    "PLR",
-    "PLW",
-    "Q",
-    "RUF",
-    "S",
-    "T",
-    "TID",
-    "UP",
-    "W",
-    "YTT",
+  "A",
+  "ARG",
+  "B",
+  "C",
+  "DTZ",
+  "E",
+  "EM",
+  "F",
+  "FBT",
+  "I",
+  "ICN",
+  "ISC",
+  "N",
+  "PLC",
+  "PLE",
+  "PLR",
+  "PLW",
+  "Q",
+  "RUF",
+  "S",
+  "T",
+  "TID",
+  "UP",
+  "W",
+  "YTT",
 ]
 ignore = [
-    "ARG001",
-    "ARG002",
-    "ARG004",
-    "ARG005",
-    "B904",
-    "C901",
-    "DTZ005",
-    "E501",
-    "F401",
-    "F811",
-    "FBT001",
-    "FBT002",
-    "FBT003",
-    "I001",
-    "ISC001",
-    "N803",
-    "PLC0415",  # lazy imports inside functions are intentional for fast --help
-    "PLR0911",
-    "PLR0912",
-    "PLR0913",
-    "PLR0915",
-    "PLR2004",
-    "S311",
-    "S603",
-    "S607",
-    "T201",
+  "ARG001",
+  "ARG002",
+  "ARG004",
+  "ARG005",
+  "B904",
+  "C901",
+  "DTZ005",
+  "E501",
+  "F401",
+  "F811",
+  "FBT001",
+  "FBT002",
+  "FBT003",
+  "I001",
+  "ISC001",
+  "N803",
+  "PLC0415", # lazy imports inside functions are intentional for fast --help
+  "PLR0911",
+  "PLR0912",
+  "PLR0913",
+  "PLR0915",
+  "PLR2004",
+  "S311",
+  "S603",
+  "S607",
+  "T201",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -288,9 +293,7 @@ extra-dependencies = [
 ]
 
 [tool.hatch.envs.test]
-dependencies = [
-  "twat-llm[test]",
-]
+dependencies = ["twat-llm[test]"]
 
 [tool.hatch.envs.test.scripts]
 test = "python -m pytest -n auto {args:tests}"
@@ -300,12 +303,12 @@ bench-save = "python -m pytest -v -p no:briefcase tests/test_benchmark.py --benc
 
 [tool.pytest.ini_options]
 markers = [
-    "benchmark: marks tests as benchmarks (select with '-m benchmark')",
-    "unit: mark a test as a unit test",
-    "integration: mark a test as an integration test",
-    "slow: marks tests as slow (select with '-m slow')",
-    "online: marks tests that require internet access",
-    "requires_api_key: marks tests that require API keys",
+  "benchmark: marks tests as benchmarks (select with '-m benchmark')",
+  "unit: mark a test as a unit test",
+  "integration: mark a test as an integration test",
+  "slow: marks tests as slow (select with '-m slow')",
+  "online: marks tests that require internet access",
+  "requires_api_key: marks tests that require API keys",
 ]
 addopts = "-v -p no:briefcase"
 testpaths = ["tests"]
@@ -320,13 +323,13 @@ histogram = true
 storage = "file"
 save-data = true
 compare = [
-    "min", # Minimum time
-    "max", # Maximum time
-    "mean", # Mean time
-    "stddev", # Standard deviation
-    "median", # Median time
-    "iqr", # Inter-quartile range
-    "ops", # Operations per second
-    "rounds", # Number of rounds
+  "min",    # Minimum time
+  "max",    # Maximum time
+  "mean",   # Mean time
+  "stddev", # Standard deviation
+  "median", # Median time
+  "iqr",    # Inter-quartile range
+  "ops",    # Operations per second
+  "rounds", # Number of rounds
 
 ]

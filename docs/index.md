@@ -11,9 +11,9 @@ A **Large Language Model** (LLM) is an AI system trained on text that can read a
 When you call `ask("Summarise this article", data=long_text)`, the library:
 
 1. **Builds a prompt** — combines your instruction with the data you supply.
-2. **Selects a model** — tries models in priority order, falling back automatically if one fails.
-3. **Sends the request** — calls the model's API and waits for the reply.
-4. **Returns plain text** — the model's response as a Python string.
+1. **Selects a model** — tries models in priority order, falling back automatically if one fails.
+1. **Sends the request** — calls the model's API and waits for the reply.
+1. **Returns plain text** — the model's response as a Python string.
 
 Image files can also be attached for multimodal prompts (resized to 512 × 512 before sending to keep costs low).
 
@@ -38,22 +38,22 @@ print(reply)  # Paris
 
 ## Core functions
 
-| Function | What it does |
-|---|---|
-| `ask(prompt, data, model_ids, media_paths)` | Send one prompt, get one reply. Tries models in order until one works. |
-| `ask_chain(data, steps)` | Pipe text through a sequence of prompt steps or Python functions. |
-| `ask_batch(prompts, model_ids, num_processes)` | Process many prompts in parallel using multiple CPU cores. |
+| Function                                       | What it does                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| `ask(prompt, data, model_ids, media_paths)`    | Send one prompt, get one reply. Tries models in order until one works. |
+| `ask_chain(data, steps)`                       | Pipe text through a sequence of prompt steps or Python functions.      |
+| `ask_batch(prompts, model_ids, num_processes)` | Process many prompts in parallel using multiple CPU cores.             |
 
 ## Stable text adapters (used by `twat-text`)
 
 These four functions form a narrow, stable interface consumed by the `twat_text` package:
 
-| Function | Purpose |
-|---|---|
-| `summarize_text(text)` | Condense text to its key points |
-| `rewrite_text(text, instruction=…)` | Rephrase text according to an instruction |
-| `extract_structured_data(text, schema_hint=…)` | Pull structured JSON from unstructured text |
-| `classify_text(text, labels=[…])` | Assign text to one of the provided categories |
+| Function                                       | Purpose                                       |
+| ---------------------------------------------- | --------------------------------------------- |
+| `summarize_text(text)`                         | Condense text to its key points               |
+| `rewrite_text(text, instruction=…)`            | Rephrase text according to an instruction     |
+| `extract_structured_data(text, schema_hint=…)` | Pull structured JSON from unstructured text   |
+| `classify_text(text, labels=[…])`              | Assign text to one of the provided categories |
 
 Use `adapter_call(operation, text, **kwargs)` for a single dispatch point.
 

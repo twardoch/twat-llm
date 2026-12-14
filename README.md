@@ -7,33 +7,34 @@
 A **Large Language Model** (LLM) is an AI system trained on massive amounts of text that can read a question or instruction and write a coherent, context-aware reply. Well-known LLMs include OpenAI's GPT-4o, Anthropic's Claude, and Google's Gemini. This library uses Simon Willison's [`llm`](https://llm.datasette.io) library as the underlying engine, which supports dozens of providers through installable plugins.
 
 When you send a prompt, `twat-llm`:
+
 1. Optionally combines your instruction with data you supply.
-2. Selects a model from a priority list, falling back automatically on failure.
-3. Sends the request over HTTPS to the provider's API.
-4. Returns the model's plain-text reply as a Python string.
+1. Selects a model from a priority list, falling back automatically on failure.
+1. Sends the request over HTTPS to the provider's API.
+1. Returns the model's plain-text reply as a Python string.
 
 ## Who is `twat-llm` for?
 
 This library is aimed at Python developers who need to:
 
-*   Interact with various LLMs through a unified and simplified interface.
-*   Enrich data by fetching and processing information from external APIs (e.g., professional profiles from Proxycurl, web search results from Brave Search).
-*   Implement complex workflows involving multiple LLM calls or a sequence of data processing steps.
-*   Handle media inputs (images) for multimodal LLMs.
-*   Ensure their applications are built with well-tested, type-checked, and maintainable code.
+- Interact with various LLMs through a unified and simplified interface.
+- Enrich data by fetching and processing information from external APIs (e.g., professional profiles from Proxycurl, web search results from Brave Search).
+- Implement complex workflows involving multiple LLM calls or a sequence of data processing steps.
+- Handle media inputs (images) for multimodal LLMs.
+- Ensure their applications are built with well-tested, type-checked, and maintainable code.
 
 ## Why is `twat-llm` useful?
 
 `twat-llm` significantly reduces boilerplate and complexity when working with LLMs and external data by providing:
 
-*   **Simplified LLM Interaction:** An easy-to-use API (`mallmo.ask`) for single LLM prompts, supporting model fallbacks and retries.
-*   **Structured Data Processing:** A high-level interface (`process_data` with `ActionConfig`) for predefined tasks like person data enrichment and web search summarization.
-*   **External Service Integration:** Built-in support for services like Proxycurl (LinkedIn data) and Brave Search API, with LLM-powered summarization of their outputs.
-*   **Flexible Prompting & Chaining:** Support for direct prompting, incorporating external data into prompts, and chaining multiple LLM calls or Python functions for complex workflows (`mallmo.ask_chain`).
-*   **Efficient Batch Processing:** Capability to process multiple prompts in parallel for improved performance (`mallmo.ask_batch`).
-*   **Media Handling:** Utilities for processing and attaching images to LLM prompts.
-*   **Stable Text Adapter:** `summarize_text`, `rewrite_text`, `extract_structured_data`, and `classify_text` provide a narrow boundary used by `twat_text`.
-*   **Robust Development Practices:** Built with modern Python (3.10+), using Hatch for project management, Ruff for linting, MyPy for type checking, and a comprehensive test suite with Pytest.
+- **Simplified LLM Interaction:** An easy-to-use API (`mallmo.ask`) for single LLM prompts, supporting model fallbacks and retries.
+- **Structured Data Processing:** A high-level interface (`process_data` with `ActionConfig`) for predefined tasks like person data enrichment and web search summarization.
+- **External Service Integration:** Built-in support for services like Proxycurl (LinkedIn data) and Brave Search API, with LLM-powered summarization of their outputs.
+- **Flexible Prompting & Chaining:** Support for direct prompting, incorporating external data into prompts, and chaining multiple LLM calls or Python functions for complex workflows (`mallmo.ask_chain`).
+- **Efficient Batch Processing:** Capability to process multiple prompts in parallel for improved performance (`mallmo.ask_batch`).
+- **Media Handling:** Utilities for processing and attaching images to LLM prompts.
+- **Stable Text Adapter:** `summarize_text`, `rewrite_text`, `extract_structured_data`, and `classify_text` provide a narrow boundary used by `twat_text`.
+- **Robust Development Practices:** Built with modern Python (3.10+), using Hatch for project management, Ruff for linting, MyPy for type checking, and a comprehensive test suite with Pytest.
 
 ## Installation
 
@@ -49,9 +50,9 @@ This command installs the core package and its essential runtime dependencies.
 
 `twat-llm` defines optional dependencies for development and testing. You can install these extras as needed:
 
-*   **`dev`**: Includes tools for development such as `ruff` (linter/formatter), `mypy` (static type checker), and `pre-commit`.
-*   **`test`**: Includes `pytest` and related plugins for running the test suite.
-*   **`all`**: Installs all optional dependencies.
+- **`dev`**: Includes tools for development such as `ruff` (linter/formatter), `mypy` (static type checker), and `pre-commit`.
+- **`test`**: Includes `pytest` and related plugins for running the test suite.
+- **`all`**: Installs all optional dependencies.
 
 To install with specific extras:
 
@@ -71,20 +72,20 @@ To use functionalities that interact with external services, you'll need to conf
 
 **Required API Keys for certain features:**
 
-*   **Proxycurl (Person Enrichment):**
-    *   Set `PROXYCURL_API_KEY="your_proxycurl_api_key"`
-    *   Needed for the `enrich_person` action.
-*   **Brave Search (Web Search):**
-    *   Set `SEARCH_API_KEY="your_brave_search_api_key"`
-    *   Needed for the `search_web` action using the default Brave Search provider.
+- **Proxycurl (Person Enrichment):**
+  - Set `PROXYCURL_API_KEY="your_proxycurl_api_key"`
+  - Needed for the `enrich_person` action.
+- **Brave Search (Web Search):**
+  - Set `SEARCH_API_KEY="your_brave_search_api_key"`
+  - Needed for the `search_web` action using the default Brave Search provider.
 
 **General LLM Provider API Keys:**
 
 The underlying `llm` library (by Simon Willison) is used for LLM interactions. You need to configure it with API keys for your chosen LLM providers (e.g., OpenAI, Anthropic, OpenRouter). Refer to the [`llm` library documentation on configuring keys](https://llm.datasette.io/en/stable/setup.html#configuring-keys) for detailed instructions. Common environment variables include:
 
-*   `OPENAI_API_KEY`
-*   `ANTHROPIC_API_KEY`
-*   etc.
+- `OPENAI_API_KEY`
+- `ANTHROPIC_API_KEY`
+- etc.
 
 **Example `.env` file:**
 
@@ -111,11 +112,13 @@ The `mallmo` module provides a CLI for direct LLM interactions, powered by `pyth
 **Basic Prompts:**
 
 Send a simple prompt to the default LLM:
+
 ```bash
 python -m twat_llm.mallmo --prompt "What is the capital of Canada?"
 ```
 
 Specify a model to use (ensure it's supported by your `llm` library configuration):
+
 ```bash
 python -m twat_llm.mallmo --prompt "Translate 'hello' to Spanish" --model gpt-4o-mini
 ```
@@ -123,14 +126,17 @@ python -m twat_llm.mallmo --prompt "Translate 'hello' to Spanish" --model gpt-4o
 **Prompts with Media:**
 
 Ask a question about an image:
+
 ```bash
 python -m twat_llm.mallmo --prompt "What is in this image?" --media path/to/your/image.jpg
 ```
+
 *(Supported image formats include JPG, PNG, GIF, BMP, WEBP, TIFF.)*
 
 **Batch Processing:**
 
 Process multiple prompts from a file (one prompt per line):
+
 ```bash
 # prompts.txt:
 # What is 2+2?
@@ -140,11 +146,13 @@ python -m twat_llm.mallmo --batch_prompts_file prompts.txt
 ```
 
 Save batch output to a file:
+
 ```bash
 python -m twat_llm.mallmo --batch_prompts_file prompts.txt --output_file responses.txt
 ```
 
 Specify number of parallel processes for batch execution:
+
 ```bash
 python -m twat_llm.mallmo --batch_prompts_file prompts.txt --processes 4
 ```
@@ -153,8 +161,8 @@ python -m twat_llm.mallmo --batch_prompts_file prompts.txt --processes 4
 
 For integration into your Python applications, `twat-llm` provides two main approaches:
 
-1.  **High-Level `process_data` Function:** For predefined, structured actions like data enrichment and web searching.
-2.  **Direct `mallmo` Module Functions:** For more granular control over LLM calls, chaining, and batching.
+1. **High-Level `process_data` Function:** For predefined, structured actions like data enrichment and web searching.
+1. **Direct `mallmo` Module Functions:** For more granular control over LLM calls, chaining, and batching.
 
 #### 1. Using `process_data` for Structured Actions
 
@@ -163,6 +171,7 @@ The `process_data` function (from `twat_llm.twat_llm`) uses an `ActionConfig` mo
 **Example: Enrich Person Profile (Proxycurl)**
 
 Requires `PROXYCURL_API_KEY`.
+
 ```python
 from twat_llm import process_data, ActionConfig, PersonEnrichmentParams
 
@@ -189,6 +198,7 @@ except ValueError as e:
 **Example: Search Web and Summarize (Brave Search)**
 
 Requires `SEARCH_API_KEY`.
+
 ```python
 from twat_llm import process_data, ActionConfig, WebSearchParams
 
@@ -320,73 +330,75 @@ This section provides a more detailed look into the architecture and core compon
 
 The library's functionality is primarily organized into two main Python modules within the `src/twat_llm` directory:
 
-1.  **`twat_llm.py` (High-Level Orchestration)**
-    *   **Purpose:** Provides the `process_data` function, which acts as the main entry point for structured, predefined data processing actions (e.g., "enrich_person", "search_web").
-    *   **`ActionConfig`:** A Pydantic `BaseModel` that defines the structure for an action request. It includes:
-        *   `action_type`: A literal string specifying the action (e.g., `"enrich_person"`).
-        *   `parameters`: A discriminated union (`AnyParams`) of Pydantic models specific to each action type (e.g., `PersonEnrichmentParams`, `WebSearchParams`). This ensures that parameters are validated against the correct schema for the specified action.
-        *   `api_keys`: An instance of `ApiKeySettings`.
-    *   **Parameter Models (e.g., `PersonEnrichmentParams`, `WebSearchParams`):** These Pydantic models define the expected inputs for each specific action, enabling automatic validation and clear error messages.
-    *   **`ApiKeySettings`:** A Pydantic `BaseSettings` model responsible for loading API keys (e.g., `PROXYCURL_API_KEY`, `SEARCH_API_KEY`) from environment variables or a `.env` file.
-    *   **Workflow:**
-        1.  `process_data` receives an `ActionConfig`.
-        2.  It validates the `action_type` and routes to a corresponding internal handler function (e.g., `_handle_enrich_person`, `_handle_search_web`).
-        3.  Handler functions use `httpx` to make synchronous API calls to external services (like Proxycurl or Brave Search).
-        4.  The JSON data received from these services is then passed to `mallmo.ask()` along with a specific prompt to an LLM for summarization or analysis.
-        5.  The final result, including raw data and the LLM-generated summary, is returned as a dictionary.
-    *   **Error Handling:** Uses custom `ValueError` exceptions for configuration issues or API failures, often wrapping `httpx.HTTPStatusError` or `httpx.RequestError`.
+1. **`twat_llm.py` (High-Level Orchestration)**
 
-2.  **`mallmo.py` (Core LLM Interaction Layer)**
-    *   **Purpose:** Contains the fundamental logic for interacting with LLMs, handling media, chaining operations, and batch processing. It's designed to be more granular and flexible than `twat_llm.py`.
-    *   **`ask(prompt, data, model_ids, media_paths)` Function:**
-        *   The primary function for sending a single prompt to an LLM.
-        *   **Prompt Formatting:** If `data` is provided, it's incorporated into the `prompt` string (replaces `$input` placeholder or appends).
-        *   **Media Processing:**
-            *   If `media_paths` are provided, `_prepare_media` is called for each path.
-            *   `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). Video processing was previously included but has been removed for MVP streamlining.
-            *   Processed media are converted to `llm.Attachment` objects.
-        *   **Model Fallback & Retry:**
-            *   It iterates through a list of model IDs (`model_ids`), (defaults to `DEFAULT_FALLBACK_MODELS` like "gpt-4o-mini", "openrouter/google/gemini-flash-1.5", etc.).
-            *   For each model, `_try_model` is called. This function uses `tenacity` for automatic retries with exponential backoff in case of `ModelInvocationError`.
-            *   If a model doesn't support multimodal input but media is provided, it's skipped.
-            *   The first successful model response is returned.
-        *   **LLM Interaction:** Uses the `llm` library by Simon Willison to interact with the actual LLM APIs.
-    *   **`ask_chain(data, steps)` Function:**
-        *   Processes an iterable of `steps`. Each step can be:
-            *   A string (which is treated as an LLM prompt and passed to `ask()`).
-            *   A Python callable (function/method).
-            *   A tuple of `(processor, kwargs_dict)` for more complex calls.
-        *   The output of one step is passed as input to the subsequent step (either as the `$input` variable in a prompt string or as the first argument to a callable).
-    *   **`ask_batch(prompts, model_ids, num_processes)` Function:**
-        *   Processes a sequence of `prompts` in parallel.
-        *   Uses `concurrent.futures.ProcessPoolExecutor` to distribute the `_process_single_prompt_for_batch` calls (which internally uses `ask`) across multiple CPU cores.
-        *   Media attachments are not supported in this batch function to simplify parallel execution.
-    *   **Error Handling:** Defines and uses custom exceptions:
-        *   `LLMError` (base class)
-        *   `MediaProcessingError`
-        *   `ModelInvocationError`
-        *   `BatchProcessingError`
-    *   **CLI:** Includes a `cli` function that uses `python-fire` to expose `ask` and `ask_batch` functionalities via the command line (`python -m twat_llm.mallmo ...`).
+   - **Purpose:** Provides the `process_data` function, which acts as the main entry point for structured, predefined data processing actions (e.g., "enrich_person", "search_web").
+   - **`ActionConfig`:** A Pydantic `BaseModel` that defines the structure for an action request. It includes:
+     - `action_type`: A literal string specifying the action (e.g., `"enrich_person"`).
+     - `parameters`: A discriminated union (`AnyParams`) of Pydantic models specific to each action type (e.g., `PersonEnrichmentParams`, `WebSearchParams`). This ensures that parameters are validated against the correct schema for the specified action.
+     - `api_keys`: An instance of `ApiKeySettings`.
+   - **Parameter Models (e.g., `PersonEnrichmentParams`, `WebSearchParams`):** These Pydantic models define the expected inputs for each specific action, enabling automatic validation and clear error messages.
+   - **`ApiKeySettings`:** A Pydantic `BaseSettings` model responsible for loading API keys (e.g., `PROXYCURL_API_KEY`, `SEARCH_API_KEY`) from environment variables or a `.env` file.
+   - **Workflow:**
+     1. `process_data` receives an `ActionConfig`.
+     1. It validates the `action_type` and routes to a corresponding internal handler function (e.g., `_handle_enrich_person`, `_handle_search_web`).
+     1. Handler functions use `httpx` to make synchronous API calls to external services (like Proxycurl or Brave Search).
+     1. The JSON data received from these services is then passed to `mallmo.ask()` along with a specific prompt to an LLM for summarization or analysis.
+     1. The final result, including raw data and the LLM-generated summary, is returned as a dictionary.
+   - **Error Handling:** Uses custom `ValueError` exceptions for configuration issues or API failures, often wrapping `httpx.HTTPStatusError` or `httpx.RequestError`.
+
+1. **`mallmo.py` (Core LLM Interaction Layer)**
+
+   - **Purpose:** Contains the fundamental logic for interacting with LLMs, handling media, chaining operations, and batch processing. It's designed to be more granular and flexible than `twat_llm.py`.
+   - **`ask(prompt, data, model_ids, media_paths)` Function:**
+     - The primary function for sending a single prompt to an LLM.
+     - **Prompt Formatting:** If `data` is provided, it's incorporated into the `prompt` string (replaces `$input` placeholder or appends).
+     - **Media Processing:**
+       - If `media_paths` are provided, `_prepare_media` is called for each path.
+       - `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). Video processing was previously included but has been removed for MVP streamlining.
+       - Processed media are converted to `llm.Attachment` objects.
+     - **Model Fallback & Retry:**
+       - It iterates through a list of model IDs (`model_ids`), (defaults to `DEFAULT_FALLBACK_MODELS` like "gpt-4o-mini", "openrouter/google/gemini-flash-1.5", etc.).
+       - For each model, `_try_model` is called. This function uses `tenacity` for automatic retries with exponential backoff in case of `ModelInvocationError`.
+       - If a model doesn't support multimodal input but media is provided, it's skipped.
+       - The first successful model response is returned.
+     - **LLM Interaction:** Uses the `llm` library by Simon Willison to interact with the actual LLM APIs.
+   - **`ask_chain(data, steps)` Function:**
+     - Processes an iterable of `steps`. Each step can be:
+       - A string (which is treated as an LLM prompt and passed to `ask()`).
+       - A Python callable (function/method).
+       - A tuple of `(processor, kwargs_dict)` for more complex calls.
+     - The output of one step is passed as input to the subsequent step (either as the `$input` variable in a prompt string or as the first argument to a callable).
+   - **`ask_batch(prompts, model_ids, num_processes)` Function:**
+     - Processes a sequence of `prompts` in parallel.
+     - Uses `concurrent.futures.ProcessPoolExecutor` to distribute the `_process_single_prompt_for_batch` calls (which internally uses `ask`) across multiple CPU cores.
+     - Media attachments are not supported in this batch function to simplify parallel execution.
+   - **Error Handling:** Defines and uses custom exceptions:
+     - `LLMError` (base class)
+     - `MediaProcessingError`
+     - `ModelInvocationError`
+     - `BatchProcessingError`
+   - **CLI:** Includes a `cli` function that uses `python-fire` to expose `ask` and `ask_batch` functionalities via the command line (`python -m twat_llm.mallmo ...`).
 
 ### Key Libraries and Their Roles
 
-*   **`llm` (by Simon Willison):** The backbone for LLM communication. It provides a unified API to various LLM providers, manages model discovery, and handles API key configurations for these providers. `twat-llm` leverages it for the actual prompt execution.
-*   **`Pydantic` & `pydantic-settings`:** Used extensively for data validation, defining clear schemas for configurations (`ActionConfig`, parameter models), and loading settings/API keys from environment variables or `.env` files.
-*   **`httpx`:** A modern, asynchronous-capable HTTP client (though used synchronously in `twat_llm.py`). It's employed for making requests to external APIs like Proxycurl and Brave Search.
-*   **`Pillow` (PIL Fork):** Used in `mallmo.py` for image manipulation tasks, specifically opening, resizing, and converting images before they are sent to multimodal LLMs.
-*   **`tenacity`:** Provides robust retry mechanisms for operations that might fail transiently, primarily used in `_try_model` within `mallmo.py` when attempting LLM calls.
-*   **`fire`:** Enables the quick creation of a command-line interface for the `mallmo.py` module, making its functions directly accessible from the shell.
-*   **`Hatch` & `hatchling`:** The build system and project management tool used for dependency management, environment setup, running scripts (tests, linters), and packaging the library.
+- **`llm` (by Simon Willison):** The backbone for LLM communication. It provides a unified API to various LLM providers, manages model discovery, and handles API key configurations for these providers. `twat-llm` leverages it for the actual prompt execution.
+- **`Pydantic` & `pydantic-settings`:** Used extensively for data validation, defining clear schemas for configurations (`ActionConfig`, parameter models), and loading settings/API keys from environment variables or `.env` files.
+- **`httpx`:** A modern, asynchronous-capable HTTP client (though used synchronously in `twat_llm.py`). It's employed for making requests to external APIs like Proxycurl and Brave Search.
+- **`Pillow` (PIL Fork):** Used in `mallmo.py` for image manipulation tasks, specifically opening, resizing, and converting images before they are sent to multimodal LLMs.
+- **`tenacity`:** Provides robust retry mechanisms for operations that might fail transiently, primarily used in `_try_model` within `mallmo.py` when attempting LLM calls.
+- **`fire`:** Enables the quick creation of a command-line interface for the `mallmo.py` module, making its functions directly accessible from the shell.
+- **`Hatch` & `hatchling`:** The build system and project management tool used for dependency management, environment setup, running scripts (tests, linters), and packaging the library.
 
 ### Configuration Overview
 
-*   **`pyproject.toml`:** The central configuration file for the project. It defines:
-    *   Project metadata (name, version, author, license, etc.).
-    *   Core dependencies and optional extras (`[project.dependencies]`, `[project.optional-dependencies]`).
-    *   Build system configuration (`[build-system]`).
-    *   Hatch environment and script configurations (`[tool.hatch.envs]`).
-    *   Tool configurations for Ruff (linter), MyPy (type checker), Pytest, and Coverage.
-*   **API Keys:** As detailed in the Installation section, API keys for external services (`PROXYCURL_API_KEY`, `SEARCH_API_KEY`) and LLM providers (via the `llm` library) are managed through environment variables, often facilitated by a `.env` file and loaded by `pydantic-settings`.
+- **`pyproject.toml`:** The central configuration file for the project. It defines:
+  - Project metadata (name, version, author, license, etc.).
+  - Core dependencies and optional extras (`[project.dependencies]`, `[project.optional-dependencies]`).
+  - Build system configuration (`[build-system]`).
+  - Hatch environment and script configurations (`[tool.hatch.envs]`).
+  - Tool configurations for Ruff (linter), MyPy (type checker), Pytest, and Coverage.
+- **API Keys:** As detailed in the Installation section, API keys for external services (`PROXYCURL_API_KEY`, `SEARCH_API_KEY`) and LLM providers (via the `llm` library) are managed through environment variables, often facilitated by a `.env` file and loaded by `pydantic-settings`.
 
 This structure allows `twat-llm` to offer both easy-to-use high-level abstractions for common tasks and more powerful, granular control for custom LLM workflows.
 
@@ -398,89 +410,97 @@ We welcome contributions to `twat-llm`! To ensure a smooth development process a
 
 This project uses [Hatch](https://hatch.pypa.io/) for project management, dependency management, and running development tasks. [uv](https://github.com/astral-sh/uv) is often used by Hatch under the hood for faster environment setup if available.
 
-1.  **Install Hatch and uv (Recommended):**
-    If you don't have them, install Hatch (and optionally uv, though Hatch may manage it). Using `pipx` is recommended for CLI tools:
-    ```bash
-    pipx install hatch
-    pipx install uv # Optional, but recommended for speed with Hatch
-    ```
-    Alternatively, use pip:
-    ```bash
-    pip install --user hatch uv
-    ```
+1. **Install Hatch and uv (Recommended):**
+   If you don't have them, install Hatch (and optionally uv, though Hatch may manage it). Using `pipx` is recommended for CLI tools:
 
-2.  **Activate the Hatch Environment:**
-    Navigate to the project's root directory and run:
-    ```bash
-    hatch shell
-    ```
-    This command creates a virtual environment (or reuses an existing one managed by Hatch) and installs all project dependencies, including development tools specified in `pyproject.toml`.
+   ```bash
+   pipx install hatch
+   pipx install uv # Optional, but recommended for speed with Hatch
+   ```
+
+   Alternatively, use pip:
+
+   ```bash
+   pip install --user hatch uv
+   ```
+
+1. **Activate the Hatch Environment:**
+   Navigate to the project's root directory and run:
+
+   ```bash
+   hatch shell
+   ```
+
+   This command creates a virtual environment (or reuses an existing one managed by Hatch) and installs all project dependencies, including development tools specified in `pyproject.toml`.
 
 ### Code Style and Quality
 
 Consistent code style and high quality are maintained using the following tools:
 
-*   **Linting and Formatting (Ruff):**
-    [Ruff](https://beta.ruff.rs/docs/) is used as an extremely fast Python linter and formatter.
-    *   Check for style issues: `hatch run lint:style`
-    *   Format code automatically: `hatch run lint:fmt` (runs `ruff format` and `ruff check --fix`)
-    *   Run all lint checks: `hatch run lint:all` (includes style and type checking)
+- **Linting and Formatting (Ruff):**
+  [Ruff](https://beta.ruff.rs/docs/) is used as an extremely fast Python linter and formatter.
+
+  - Check for style issues: `hatch run lint:style`
+  - Format code automatically: `hatch run lint:fmt` (runs `ruff format` and `ruff check --fix`)
+  - Run all lint checks: `hatch run lint:all` (includes style and type checking)
     Configuration for Ruff can be found in `pyproject.toml` under `[tool.ruff]`.
 
-*   **Type Checking (MyPy):**
-    [MyPy](http://mypy-lang.org/) is used for static type checking to catch type errors before runtime.
-    *   Run type checks: `hatch run lint:typing`
-    *   MyPy configuration is in `pyproject.toml` under `[tool.mypy]`.
+- **Type Checking (MyPy):**
+  [MyPy](http://mypy-lang.org/) is used for static type checking to catch type errors before runtime.
 
-*   **Pre-commit Hooks:**
-    This project uses pre-commit hooks to automatically run linters and type checkers on staged files before they are committed. This helps catch issues early.
-    1.  Install pre-commit: `pip install pre-commit`
-    2.  Install the hooks: `pre-commit install`
-    Now, Ruff and MyPy will run automatically when you `git commit`. Configuration is in `.pre-commit-config.yaml`.
+  - Run type checks: `hatch run lint:typing`
+  - MyPy configuration is in `pyproject.toml` under `[tool.mypy]`.
+
+- **Pre-commit Hooks:**
+  This project uses pre-commit hooks to automatically run linters and type checkers on staged files before they are committed. This helps catch issues early.
+
+  1. Install pre-commit: `pip install pre-commit`
+  1. Install the hooks: `pre-commit install`
+     Now, Ruff and MyPy will run automatically when you `git commit`. Configuration is in `.pre-commit-config.yaml`.
 
 ### Testing
 
 A comprehensive test suite is crucial for ensuring reliability.
 
-*   **Running Tests (Pytest):**
-    [Pytest](https://docs.pytest.org/) is used as the testing framework.
-    *   Run all tests: `hatch run test` (or simply `pytest` within the Hatch shell)
-    *   Run tests with coverage report: `hatch run test:test-cov`
-    *   Test files are located in the `tests/` directory and should follow the `test_*.py` naming convention.
-*   **Writing Tests:**
-    *   New features or bug fixes **must** include corresponding tests.
-    *   Aim for high test coverage. Check the coverage report generated by `hatch run test:test-cov`.
+- **Running Tests (Pytest):**
+  [Pytest](https://docs.pytest.org/) is used as the testing framework.
+  - Run all tests: `hatch run test` (or simply `pytest` within the Hatch shell)
+  - Run tests with coverage report: `hatch run test:test-cov`
+  - Test files are located in the `tests/` directory and should follow the `test_*.py` naming convention.
+- **Writing Tests:**
+  - New features or bug fixes **must** include corresponding tests.
+  - Aim for high test coverage. Check the coverage report generated by `hatch run test:test-cov`.
 
 ### Contribution Workflow
 
-1.  **Fork the Repository:** Create a fork of the `twat-llm` repository on GitHub.
-2.  **Clone Your Fork:** Clone your forked repository to your local machine.
-    ```bash
-    git clone https://github.com/YOUR_USERNAME/twat-llm.git
-    cd twat-llm
-    ```
-3.  **Create a Branch:** Create a new branch for your feature or bug fix. Use a descriptive name (e.g., `feature/add-new-service` or `fix/resolve-api-error`).
-    ```bash
-    git checkout -b feature/your-feature-name
-    ```
-4.  **Develop:**
-    *   Make your code changes.
-    *   Ensure your code adheres to the project's style guidelines (Ruff will help).
-    *   Add type hints for all new functions, methods, and classes.
-5.  **Test:** Write new tests for your changes and ensure all tests pass (`hatch run test:test-cov`).
-6.  **Lint and Type Check:** Run `hatch run lint:all` and fix any reported issues. Ensure pre-commit hooks also pass.
-7.  **Commit Your Changes:** Use clear and descriptive commit messages. Consider following the [Conventional Commits](https://www.conventionalcommits.org/) specification.
-    ```bash
-    git add .
-    git commit -m "feat: Add support for X service"
-    ```
-8.  **Push to Your Fork:** Push your changes to your forked repository.
-    ```bash
-    git push origin feature/your-feature-name
-    ```
-9.  **Create a Pull Request (PR):** Open a pull request from your branch in your fork to the `main` branch of the original `twardoch/twat-llm` repository.
-    *   Provide a clear title and a detailed description of your changes in the PR.
-    *   Link any relevant issues.
+1. **Fork the Repository:** Create a fork of the `twat-llm` repository on GitHub.
+1. **Clone Your Fork:** Clone your forked repository to your local machine.
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/twat-llm.git
+   cd twat-llm
+   ```
+1. **Create a Branch:** Create a new branch for your feature or bug fix. Use a descriptive name (e.g., `feature/add-new-service` or `fix/resolve-api-error`).
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+1. **Develop:**
+   - Make your code changes.
+   - Ensure your code adheres to the project's style guidelines (Ruff will help).
+   - Add type hints for all new functions, methods, and classes.
+1. **Test:** Write new tests for your changes and ensure all tests pass (`hatch run test:test-cov`).
+1. **Lint and Type Check:** Run `hatch run lint:all` and fix any reported issues. Ensure pre-commit hooks also pass.
+1. **Commit Your Changes:** Use clear and descriptive commit messages. Consider following the [Conventional Commits](https://www.conventionalcommits.org/) specification.
+   ```bash
+   git add .
+   git commit -m "feat: Add support for X service"
+   ```
+1. **Push to Your Fork:** Push your changes to your forked repository.
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+1. **Create a Pull Request (PR):** Open a pull request from your branch in your fork to the `main` branch of the original `twardoch/twat-llm` repository.
+   - Provide a clear title and a detailed description of your changes in the PR.
+   - Link any relevant issues.
 
 ### Versioning
 

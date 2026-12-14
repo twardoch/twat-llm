@@ -319,3 +319,4 @@ dist/
 # Local coding-agent session files
 /.omc/
 /.specstory/
+site/

@@ -175,6 +175,7 @@ The project includes several convenience scripts in the `scripts/` directory:
 ### `scripts/build.sh`
 
 Comprehensive build script that:
+
 - Installs dependencies
 - Runs code quality checks
 - Executes test suite
@@ -184,6 +185,7 @@ Comprehensive build script that:
 ### `scripts/test.sh`
 
 Flexible test runner with options:
+
 - `--coverage`: Generate coverage reports
 - `--benchmarks`: Run performance benchmarks
 - `--slow`: Include slow integration tests
@@ -193,6 +195,7 @@ Flexible test runner with options:
 ### `scripts/release.sh`
 
 Release automation script:
+
 - `--patch/--minor/--major`: Release type
 - `--dry-run`: Preview without changes
 - `--skip-tests`: Skip test execution
@@ -253,6 +256,7 @@ The project uses GitHub Actions for CI/CD:
 ### Push Workflow (`.github/workflows/push.yml`)
 
 Runs on every push and pull request:
+
 - **Code Quality**: Ruff linting and formatting
 - **Type Checking**: MyPy static analysis
 - **Testing**: Multi-platform, multi-Python version testing
@@ -262,6 +266,7 @@ Runs on every push and pull request:
 ### Release Workflow (`.github/workflows/release.yml`)
 
 Runs on Git tag creation:
+
 - **Testing**: Full test suite on all platforms
 - **Building**: Multi-platform distribution creation
 - **Publishing**: Automatic PyPI publication
@@ -272,6 +277,7 @@ Runs on Git tag creation:
 ### `pyproject.toml`
 
 Main configuration file containing:
+
 - Project metadata
 - Dependencies
 - Build system configuration
@@ -281,6 +287,7 @@ Main configuration file containing:
 ### `.pre-commit-config.yaml`
 
 Pre-commit hooks configuration:
+
 - Ruff linting and formatting
 - MyPy type checking
 - Standard Python checks
@@ -292,6 +299,7 @@ Pre-commit hooks configuration:
 ### Unit Tests
 
 Located in `tests/test_mallmo.py` and `tests/test_twat_llm.py`:
+
 - Test individual functions and classes
 - Mock external dependencies
 - Verify error handling
@@ -299,6 +307,7 @@ Located in `tests/test_mallmo.py` and `tests/test_twat_llm.py`:
 ### Integration Tests
 
 Located in `tests/test_integration.py`:
+
 - Test complete workflows
 - CLI integration
 - End-to-end functionality
@@ -307,6 +316,7 @@ Located in `tests/test_integration.py`:
 ### Performance Tests
 
 Located in `tests/test_benchmark.py`:
+
 - Performance benchmarking
 - Memory usage testing
 - Scalability verification
@@ -317,6 +327,7 @@ Located in `tests/test_benchmark.py`:
 ### Security Scanning
 
 The project includes security scanning with:
+
 - **Bandit**: Static security analysis
 - **Pre-commit hooks**: Automated security checks
 - **Dependency scanning**: Vulnerability detection
@@ -340,10 +351,10 @@ The project includes security scanning with:
 ### Pull Request Process
 
 1. Fork the repository
-2. Create a feature branch
-3. Write tests for new functionality
-4. Ensure all tests pass
-5. Submit pull request with clear description
+1. Create a feature branch
+1. Write tests for new functionality
+1. Ensure all tests pass
+1. Submit pull request with clear description
 
 ### Code Review
 
@@ -357,13 +368,14 @@ The project includes security scanning with:
 ### Common Issues
 
 1. **UV not installed**: Install with `curl -LsSf https://astral.sh/uv/install.sh | sh`
-2. **Test failures**: Check dependencies with `make install`
-3. **Build issues**: Clean artifacts with `make clean`
-4. **Type errors**: Run `make type-check` for details
+1. **Test failures**: Check dependencies with `make install`
+1. **Build issues**: Clean artifacts with `make clean`
+1. **Type errors**: Run `make type-check` for details
 
 ### Debug Mode
 
 Enable debug mode for detailed output:
+
 ```bash
 DEBUG=1 make test
 VERBOSE=1 ./scripts/test.sh
@@ -381,6 +393,7 @@ VERBOSE=1 ./scripts/test.sh
 ### Profiling
 
 Use the benchmark tests to identify performance bottlenecks:
+
 ```bash
 make benchmarks
 ```
@@ -388,6 +401,7 @@ make benchmarks
 ### Memory Usage
 
 Monitor memory usage with:
+
 ```bash
 python -m memory_profiler your_script.py
 ```

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+
 - Excluded coding-agent instructions and local session files from wheels and source distributions.
 - Ignored local coding-agent session files in Git.
 
