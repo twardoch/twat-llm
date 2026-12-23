@@ -1,22 +1,22 @@
 # this_file: tests/test_integration.py
 """Integration tests for twat_llm package."""
 
-import pytest
+import concurrent.futures
+import io
+import os
+import re
 import subprocess
 import sys
 import tempfile
-import os
-import re
-import io
 from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
 from pydantic import ValidationError
-from twat_llm.mallmo import LLMError, MediaProcessingError
-from unittest.mock import patch, MagicMock
-import concurrent.futures
 
 from twat_llm import __version__
-from twat_llm.twat_llm import process_data, ActionConfig, WebSearchParams
-from twat_llm.mallmo import ask, ask_batch, ask_chain
+from twat_llm.mallmo import LLMError, MediaProcessingError, ask, ask_batch, ask_chain
+from twat_llm.twat_llm import ActionConfig, WebSearchParams, process_data
 
 
 class TestVersionAndPackageInfo:
@@ -29,7 +29,7 @@ class TestVersionAndPackageInfo:
 
     def test_package_imports(self):
         """Test that all main package imports work."""
-        from twat_llm import mallmo, twat_llm, __version__
+        from twat_llm import __version__, mallmo, twat_llm
 
         assert mallmo is not None
         assert twat_llm is not None
@@ -199,7 +199,7 @@ class TestConfigurationAndSettings:
 
     def test_default_configurations(self):
         """Test that default configurations are sane."""
-        from twat_llm.mallmo import DEFAULT_RETRY_ATTEMPTS, DEFAULT_MAX_PROCESSES, DEFAULT_FALLBACK_MODELS
+        from twat_llm.mallmo import DEFAULT_FALLBACK_MODELS, DEFAULT_MAX_PROCESSES, DEFAULT_RETRY_ATTEMPTS
 
         assert DEFAULT_RETRY_ATTEMPTS > 0
         assert DEFAULT_MAX_PROCESSES > 0
@@ -209,26 +209,20 @@ class TestConfigurationAndSettings:
 class TestSecurityAndValidation:
     """Test security features and input validation."""
 
-    def test_input_sanitization(self):
-        """Test that inputs are properly sanitized."""
-        # Test with potentially problematic inputs
-        test_inputs = [
-            "",  # Empty string
-            "   ",  # Whitespace only
-            "A" * 10000,  # Very long string
-            "Special chars: !@#$%^&*()",  # Special characters
-        ]
+    @pytest.mark.parametrize(
+        "prompt",
+        ["", "   ", "A" * 10000, "Special chars: !@#$%^&*()"],
+        ids=["empty", "blank", "very-long", "special-characters"],
+    )
+    def test_input_sanitization(self, prompt):
+        """Every prompt reaches the model exactly as given, without attachments."""
+        with patch("twat_llm.mallmo.llm.get_model") as get_model:
+            get_model.return_value.prompt.return_value.text.return_value = "reply"
 
-        for test_input in test_inputs:
-            # Should not crash with any input
-            try:
-                from twat_llm.mallmo import ask
+            assert ask(prompt, model_ids=["fake-model"]) == "reply"
 
-                # This will likely fail due to LLM unavailability, but shouldn't crash
-                ask(test_input)
-            except Exception as e:
-                # Any exception is fine as long as it's not a crash
-                assert isinstance(e, Exception)
+        get_model.assert_called_once_with("fake-model")
+        get_model.return_value.prompt.assert_called_once_with(prompt, attachments=None)
 
     def test_file_path_validation(self):
         """Test file path validation for media processing."""

@@ -3,14 +3,32 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 import fire
 
-
 # ---------------------------------------------------------------------------
 # Leaf implementations (lazy imports so --help is instant)
 # ---------------------------------------------------------------------------
+
+
+def _flag(name: str, value: object) -> bool:
+    """Parse a CLI boolean. Fire passes ``--flag=false`` as the truthy string "false"."""
+    if isinstance(value, bool):
+        return value
+    text = str(value).lower()
+    if text in ("true", "false"):
+        return text == "true"
+    msg = f"--{name} must be true or false, got {value!r}"
+    raise SystemExit(msg)
+
+
+def _refuse_same_file(output_file: str, prompts_file: str) -> None:
+    """Never write results over the prompts they came from."""
+    if os.path.exists(output_file) and os.path.samefile(output_file, prompts_file):
+        msg = f"output file is the prompts file: {output_file}"
+        raise SystemExit(msg)
 
 
 def _ask(
@@ -18,7 +36,7 @@ def _ask(
     data: str | None = None,
     model: str | None = None,
     media: list[str] | None = None,
-    verbose: bool = False,
+    verbose: bool | str = False,
 ) -> str:
     """Send a prompt to an LLM and print the response.
 
@@ -29,7 +47,7 @@ def _ask(
         media: Optional image file paths to attach (JPEG/PNG/GIF/WebP).
         verbose: Enable debug logging.
     """
-    if verbose:
+    if _flag("verbose", verbose):
         from loguru import logger
 
         logger.remove()
@@ -50,7 +68,7 @@ def _complete(
     prompt: str,
     data: str | None = None,
     model: str | None = None,
-    verbose: bool = False,
+    verbose: bool | str = False,
 ) -> str:
     """Complete a prompt using an LLM (alias for ask without media).
 
@@ -68,7 +86,7 @@ def _ask_batch(
     output_file: str | None = None,
     model: str | None = None,
     processes: int | None = None,
-    verbose: bool = False,
+    verbose: bool | str = False,
 ) -> None:
     """Process multiple prompts from a file in parallel.
 
@@ -79,13 +97,16 @@ def _ask_batch(
         processes: Number of parallel processes (default: CPU count).
         verbose: Enable debug logging.
     """
-    if verbose:
+    if output_file:
+        _refuse_same_file(output_file, prompts_file)
+    if _flag("verbose", verbose):
         from loguru import logger
 
         logger.remove()
         logger.add(sys.stderr, level="DEBUG")
 
     from pathlib import Path
+
     from twat_llm.mallmo import ask_batch
 
     p = Path(prompts_file).expanduser()
@@ -110,7 +131,7 @@ def _ask_chain(
     data: str,
     steps: list[str],
     model: str | None = None,
-    verbose: bool = False,
+    verbose: bool | str = False,
 ) -> str:
     """Pipe data through a sequence of prompt steps.
 
@@ -120,7 +141,7 @@ def _ask_chain(
         model: Model ID to use for all steps.
         verbose: Enable debug logging.
     """
-    if verbose:
+    if _flag("verbose", verbose):
         from loguru import logger
 
         logger.remove()
@@ -135,13 +156,13 @@ def _ask_chain(
     return result
 
 
-def _list_models(verbose: bool = False) -> None:
+def _list_models(verbose: bool | str = False) -> None:
     """List all available LLM models installed via the llm library.
 
     Args:
         verbose: Enable debug logging.
     """
-    if verbose:
+    if _flag("verbose", verbose):
         from loguru import logger
 
         logger.remove()

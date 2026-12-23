@@ -35,10 +35,10 @@ from __future__ import annotations
 import io
 import os
 import sys
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
-from collections.abc import Callable
 
 # import cv2 # Removed: opencv-python-headless dependency removed for MVP
 import llm
@@ -394,6 +394,15 @@ def cli(  # noqa: PLR0917
         output_file: Path to save batch output (one response per line).
         processes: Number of processes for batch processing.
     """
+    if (
+        batch_prompts_file
+        and output_file
+        and os.path.exists(output_file)
+        and os.path.samefile(output_file, batch_prompts_file)
+    ):
+        print("Error: the output file is the prompts file.", file=sys.stderr)
+        sys.exit(1)
+
     model_ids_list: Sequence[str] | None = [model] if model else None
     media_paths_list: Sequence[Path] | None = [Path(p) for p in media] if media else None
 

@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The unused `rich` dependency and `fs` extra, the unused packages in the `all` extra, the `Makefile`, `DEVELOPMENT.md`, a packaged agent file and one diagnostic example.
 
+### Fixed
+
+- `--verbose` accepts `true` or `false` in any case and rejects other values.
+- `ask-batch` refuses to write its output over the prompts file.
+
 ## [Unreleased]
 
 ### Fixed
