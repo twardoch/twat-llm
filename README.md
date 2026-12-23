@@ -304,7 +304,7 @@ The library's functionality is primarily organized into two main Python modules 
        - If `media_paths` are provided, `_prepare_media` is called for each path.
        - `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). Video processing was previously included but has been removed for MVP streamlining.
        - Processed media are converted to `llm.Attachment` objects.
-     - **Model selection:** Before any response content arrives, `ask` can switch models for an unknown model, an unsupported attachment type or a missing key, and only `llm`'s bundled OpenAI models (`_Shared`, one POST per prompt) also allow fallback on HTTP 401 or 429, connection refusal or DNS failure. A failed poll, a partial reply followed by an error or an uncertain submission stops the call with a billing warning. The same rules apply to each prompt in a chain or batch.
+     - **Model selection:** Before any response content arrives, `ask` can switch models for an unknown model, an unsupported attachment type or a missing key, and only models that run `llm`'s bundled OpenAI code (one POST per prompt) also allow fallback on HTTP 401 or 429, connection refusal or DNS failure. A failed poll, a partial reply followed by an error or an uncertain submission stops the call with a billing warning. The same rules apply to each prompt in a chain or batch.
      - **LLM Interaction:** Uses the `llm` library by Simon Willison to interact with the actual LLM APIs.
    - **`ask_chain(data, steps, model_ids=None)` Function:** The selected models apply to every prompt step.
      - Processes an iterable of `steps`. Each step can be:

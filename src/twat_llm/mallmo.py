@@ -196,8 +196,9 @@ def _try_model(prompt: str, model_id: str, attachments: list[llm.Attachment] | N
         if attachments and any(item.type not in model.attachment_types for item in attachments):
             msg = f"Model {model_id} does not support multimodal inputs of this type."
             raise _RejectedError(msg)
-        single_post = isinstance(model, OpenAIModel)
-        if single_post:
+        if isinstance(model, OpenAIModel):
+            # A subclass with its own execute may poll an accepted job.
+            single_post = type(model).execute.__module__ == OpenAIModel.__module__
             # The bundled OpenAI client retries timeouts by default. Keep the registry instance intact.
             get_client = model.get_client
             model = copy(model)

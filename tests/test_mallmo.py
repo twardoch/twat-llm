@@ -208,8 +208,9 @@ class ResponseError(Exception):
         self.response = httpx.Response(429, request=request)
 
 
+@pytest.mark.parametrize("base", [llm.Model, Chat])
 @pytest.mark.parametrize("failure", ["429", "refused"])
-def test_failed_post_poll_stops_after_acceptance(failure: str) -> None:
+def test_failed_post_poll_stops_after_acceptance(failure: str, base: type) -> None:
     requests: list[tuple[str, str]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -228,8 +229,12 @@ def test_failed_post_poll_stops_after_acceptance(failure: str) -> None:
         request = httpx.Request("POST", f"https://example.invalid/{path}")
         return transport.handle_request(request).raise_for_status()
 
-    class PollingModel(llm.Model):
+    class PollingModel(base):
         model_id = "first"
+
+        def __init__(self) -> None:
+            if base is Chat:
+                super().__init__("first", key="fake")
 
         def execute(self, *args: object, **kwargs: object) -> Iterator[str]:
             post("start")
