@@ -8,7 +8,7 @@ from pathlib import Path
 
 from twat.common.cli import run_cli
 
-from twat_llm import __version__, mallmo
+from twat_llm import __version__, mallmo, media
 
 
 def _configure_logging(verbose: bool) -> None:
@@ -97,6 +97,42 @@ def _ask_chain(
     return mallmo.ask_chain(data=data, steps=steps, model_ids=[model] if model else None)
 
 
+def _describe(
+    path: Path,
+    prompt: str = media.DESCRIBE_PROMPT,
+    model: str | None = None,
+    verbose: bool = False,
+) -> str:
+    """Describe an image, or a video by its middle frame.
+
+    Args:
+        path: Image or video file. Videos need the `video` extra and FFmpeg.
+        prompt: What to ask about the picture.
+        model: Model ID to use (default: gpt-4o-mini with fallbacks).
+        verbose: Enable debug logging.
+    """
+    _configure_logging(verbose)
+    return media.describe_media(path, prompt, model_ids=[model] if model else None)
+
+
+def _rename(*paths: Path, model: str | None = None, apply: bool = False, verbose: bool = False) -> None:
+    """Name images and videos after what they show. Prints old -> new unless --apply is given.
+
+    The preview asks the model about every file, which can cost money, and saves the replies.
+    A following --apply with the same model reuses the reply for each file that has not changed
+    and asks only about the others. Running the preview again asks again. Existing files are
+    never replaced: a taken name gets a number.
+
+    Args:
+        paths: Files, or folders to scan without their subfolders, hidden files and symbolic links.
+        model: Model ID to use (default: gpt-4o-mini with fallbacks).
+        apply: Rename the files instead of only showing the new names.
+        verbose: Enable debug logging.
+    """
+    _configure_logging(verbose)
+    media.rename_media(paths, model_ids=[model] if model else None, apply=apply)
+
+
 def _list_models(verbose: bool = False) -> None:
     """List all available LLM models installed via the llm library."""
     import llm
@@ -116,6 +152,8 @@ COMMANDS = {
     "complete": _complete,
     "ask-batch": _ask_batch,
     "ask-chain": _ask_chain,
+    "describe": _describe,
+    "rename": _rename,
     "list-models": _list_models,
     "version": _version,
 }
@@ -144,6 +182,16 @@ def cmd_ask_batch() -> None:
 def cmd_ask_chain() -> None:
     """Entry point for twat-llm-ask-chain."""
     run_cli(_ask_chain, name="twat-llm-ask-chain")
+
+
+def cmd_describe() -> None:
+    """Entry point for twat-llm-describe."""
+    run_cli(_describe, name="twat-llm-describe")
+
+
+def cmd_rename() -> None:
+    """Entry point for twat-llm-rename."""
+    run_cli(_rename, name="twat-llm-rename")
 
 
 def cmd_list_models() -> None:

@@ -23,7 +23,15 @@ def test_ask_when_verbose_given_then_parsed_as_boolean(flag: str, debug: bool, m
 
 @pytest.mark.parametrize(
     "command",
-    [["ask", "hi"], ["complete", "hi"], ["ask-batch", "p.txt"], ["ask-chain", "x", "--steps=['a']"], ["list-models"]],
+    [
+        ["ask", "hi"],
+        ["complete", "hi"],
+        ["ask-batch", "p.txt"],
+        ["ask-chain", "x", "--steps=['a']"],
+        ["describe", "a.jpg"],
+        ["rename", "a.jpg"],
+        ["list-models"],
+    ],
 )
 def test_command_when_flag_is_not_boolean_then_refused_before_work(
     command: list[str], monkeypatch: pytest.MonkeyPatch

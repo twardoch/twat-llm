@@ -65,8 +65,8 @@ dependencies = [
   "httpx>=0.25.0",            # HTTP client for making API requests
   "llm>=0.8",                 # LLM library by Simon Willison
   "Pillow>=9.0.0",            # For image processing (PIL)
+  "python-slugify>=8.0.4",    # Turns model text into safe file names
   "loguru>=0.6.0",            # Structured logging
-  # "opencv-python-headless>=4.0.0" # Removed for MVP streamlining; was for video processing
 ]
 
 # Project Authors
@@ -91,6 +91,8 @@ twat-llm-ask = "twat_llm.__main__:cmd_ask"
 twat-llm-complete = "twat_llm.__main__:cmd_complete"
 twat-llm-ask-batch = "twat_llm.__main__:cmd_ask_batch"
 twat-llm-ask-chain = "twat_llm.__main__:cmd_ask_chain"
+twat-llm-describe = "twat_llm.__main__:cmd_describe"
+twat-llm-rename = "twat_llm.__main__:cmd_rename"
 twat-llm-list-models = "twat_llm.__main__:cmd_list_models"
 twat-llm-version = "twat_llm.__main__:cmd_version"
 
@@ -120,8 +122,9 @@ docs = [
   "mkdocs-material>=9.5.0",
   "mkdocstrings[python]>=0.27.0",
 ]
-# No optional runtime features yet.
-all = []
+# Describe and rename videos (also needs FFmpeg)
+video = ["twat-video>=3.0.0"]
+all = ["twat-llm[video]"]
 
 #------------------------------------------------------------------------------
 # HATCH CONFIGURATION
@@ -239,6 +242,7 @@ exclude_lines = ["no cov", "if __name__ == .__main__.:", "if TYPE_CHECKING:"]
 extra-dependencies = [
   "pytest-benchmark[histogram]>=5.1.0",
   "pytest-mock>=3.12.0",
+  "twat-video>=3.0.0",
 ]
 
 [tool.pytest.ini_options]

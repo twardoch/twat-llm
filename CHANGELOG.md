@@ -9,6 +9,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `describe` prints a description of an image, or of a video by its middle frame.
+- `rename` names images and videos after their size and content, for example `1920x1080--red-car-bright-photo--12s-25.00f.mp4`. It shows a preview unless `--apply` is given. `--apply` reuses the previewed replies and never replaces an existing file.
+- The `video` extra installs `twat-video` for both commands. Videos also need FFmpeg.
+- `describe_media` and `rename_media` for Python. `python-slugify` is a new dependency.
+
 ## [3.0.0]
 
 ### Changed

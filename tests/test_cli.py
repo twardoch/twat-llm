@@ -48,6 +48,8 @@ def test_version_prints_once(capsys: pytest.CaptureFixture[str]) -> None:
         ("complete", "prompt"),
         ("ask-batch", "prompts_file"),
         ("ask-chain", "steps"),
+        ("describe", "middle frame"),
+        ("rename", "reuses the reply"),
         ("list-models", "models"),
         ("version", "version"),
     ],
@@ -61,7 +63,16 @@ def test_command_help(verb: str, topic: str, capsys: pytest.CaptureFixture[str])
 
 def test_registered_scripts(capsys: pytest.CaptureFixture[str]) -> None:
     scripts = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]["scripts"]
-    assert set(COMMANDS) == {"ask", "complete", "ask-batch", "ask-chain", "list-models", "version"}
+    assert set(COMMANDS) == {
+        "ask",
+        "complete",
+        "ask-batch",
+        "ask-chain",
+        "describe",
+        "rename",
+        "list-models",
+        "version",
+    }
     assert set(scripts) == {"twat-llm", *(f"twat-llm-{verb}" for verb in COMMANDS)}
     for name, target in scripts.items():
         with patch.object(sys, "argv", [name, "--help"]):

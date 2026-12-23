@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
 
+IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tiff"})
 MAX_STEP_TUPLE_LENGTH: int = 2
 DEFAULT_MAX_PROCESSES: int = 4
 
@@ -124,18 +125,9 @@ def _resize_image(image: Image.Image, max_size: tuple[int, int] = (512, 512)) ->
 def _prepare_media(path: Path) -> bytes:
     """Process image file and return resized image bytes. Video support removed for MVP."""
     file_ext = path.suffix.lower()
-    supported_image_formats = {
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".gif",
-        ".bmp",
-        ".webp",
-        ".tiff",
-    }
 
     try:
-        if file_ext in supported_image_formats:
+        if file_ext in IMAGE_SUFFIXES:
             image = Image.open(path)
         elif file_ext in {".mp4", ".avi", ".mov", ".mkv"}:
             # If video processing is to be re-added, it would go here.

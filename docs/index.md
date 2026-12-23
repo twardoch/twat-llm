@@ -70,6 +70,8 @@ Use `adapter_call(operation, text, **kwargs)` for a single dispatch point.
 twat-llm ask --prompt "Translate to French" --data "Hello world"
 twat-llm ask-batch --prompts-file prompts.txt --output-file responses.txt
 twat-llm ask-chain --data "raw text" --steps='["Summarise","Translate to Spanish"]'
+twat-llm describe photo.jpg
+twat-llm rename ./media          # preview; add --apply to rename
 twat-llm list-models
 twat-llm version
 ```

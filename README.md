@@ -22,7 +22,7 @@ This library is aimed at Python developers who need to:
 - Interact with various LLMs through a unified and simplified interface.
 - Enrich data by fetching and processing information from external APIs (e.g., professional profiles from Proxycurl, web search results from Brave Search).
 - Implement complex workflows involving multiple LLM calls or a sequence of data processing steps.
-- Handle media inputs (images) for multimodal LLMs.
+- Handle media inputs (images, and videos by their middle frame) for multimodal LLMs.
 - Ensure their applications are built with well-tested, type-checked, and maintainable code.
 
 ## Why is `twat-llm` useful?
@@ -94,6 +94,10 @@ twat-llm ask "Translate hello to Spanish" --model=gpt-4o-mini
 twat-llm complete "Once upon a time"
 twat-llm ask-batch prompts.txt --output-file=responses.txt --processes=4 --overwrite=false
 twat-llm ask-chain "input text" --steps='["Summarise this","Translate to French"]' --model=gpt-4o-mini
+twat-llm describe photo.jpg
+twat-llm describe clip.mp4 --prompt="Which season is it?"
+twat-llm rename ./media               # preview: prints old -> new
+twat-llm rename ./media --apply       # renames the files
 twat-llm list-models
 twat-llm version
 ```
@@ -101,6 +105,25 @@ twat-llm version
 `twat llm ...` and `python -m twat_llm ...` take the same arguments. Each verb also has a standalone command, such as `twat-llm-ask`. Use full option names such as `--model` and `--verbose=false`. Only help has a one-letter shortcut, `-h`. Help never runs the command. Unknown or repeated options fail before dispatch.
 
 Batch output must be a new file unless you pass `--overwrite`. The prompts file is always protected, including links to it. Images may be JPG, PNG, GIF, BMP, WEBP or TIFF. The selected model must accept JPEG attachments.
+
+#### Describe and rename media
+
+`describe` prints what an image shows. For a video it looks at the middle frame. Videos need FFmpeg and the `video` extra: `uv pip install 'twat-llm[video]'`.
+
+`rename` takes several files or folders and names each file after its size and up to six words from the model. Videos also get their length and frame rate:
+
+```
+photo.jpg -> 4032x3024--red-car-bright-photo.jpg
+clip.mp4 -> 1920x1080--red-car-bright-photo--12s-25.00f.mp4
+```
+
+- Without `--apply`, nothing is renamed. The preview does ask the model about every file, which can cost money.
+- `--apply` with the same model reuses the previewed reply for each file that has not changed, and asks only about the others. Running the preview again asks again. Replies wait in the `twat-llm-names` folder inside the `llm` user directory until their files are renamed.
+- Existing files are never replaced. A taken name gets a number.
+- Folder scans skip subfolders, hidden files and symbolic links.
+- If a file fails, the others continue and the command exits with status 1.
+
+From Python, use `describe_media(path, prompt, model_ids=...)` and `rename_media(paths, model_ids=..., apply=...)`.
 
 On a timeout or interrupted response, the request may have been billed. Check with the provider before resubmitting. In a parallel batch, other prompts may already have run.
 
@@ -302,7 +325,7 @@ The library's functionality is primarily organized into two main Python modules 
      - **Prompt Formatting:** If `data` is provided, it's incorporated into the `prompt` string (replaces `$input` placeholder or appends).
      - **Media Processing:**
        - If `media_paths` are provided, `_prepare_media` is called for each path.
-       - `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). Video processing was previously included but has been removed for MVP streamlining.
+       - `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). It rejects videos. `media.py` turns a video into its middle frame first.
        - Processed media are converted to `llm.Attachment` objects.
      - **Model selection:** Before any response content arrives, `ask` can switch models for an unknown model, an unsupported attachment type or a missing key, and only models that run `llm`'s bundled OpenAI code (one POST per prompt) also allow fallback on HTTP 401 or 429, connection refusal or DNS failure. A failed poll, a partial reply followed by an error or an uncertain submission stops the call with a billing warning. The same rules apply to each prompt in a chain or batch.
      - **LLM Interaction:** Uses the `llm` library by Simon Willison to interact with the actual LLM APIs.
@@ -329,6 +352,8 @@ The library's functionality is primarily organized into two main Python modules 
 - **`Pydantic` & `pydantic-settings`:** Used extensively for data validation, defining clear schemas for configurations (`ActionConfig`, parameter models), and loading settings/API keys from environment variables or `.env` files.
 - **`httpx`:** A modern, asynchronous-capable HTTP client (though used synchronously in `twat_llm.py`). It's employed for making requests to external APIs like Proxycurl and Brave Search.
 - **`Pillow` (PIL Fork):** Used in `mallmo.py` for image manipulation tasks, specifically opening, resizing, and converting images before they are sent to multimodal LLMs.
+- **`python-slugify`:** Turns model text into safe file names.
+- **`twat-video`** (optional): Reads video metadata and extracts the middle frame.
 - **`twat`:** Validates command arguments, checks output paths and publishes completed batch files.
 - **`Hatch` & `hatchling`:** The build system and project management tool used for dependency management, environment setup, running scripts (tests, linters), and packaging the library.
 

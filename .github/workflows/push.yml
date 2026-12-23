@@ -21,6 +21,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uvx ruff check --no-fix src tests
       - run: uvx ruff format --check src tests
       - run: uvx hatch test

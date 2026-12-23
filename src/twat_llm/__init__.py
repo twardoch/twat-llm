@@ -18,6 +18,7 @@ from twat_llm.mallmo import (
     ask_batch,
     ask_chain,
 )
+from twat_llm.media import describe_media, rename_media
 from twat_llm.adapters import (
     TextOperationRequest,
     adapter_call,
@@ -58,9 +59,11 @@ __all__ = [
     "ask_batch",
     "ask_chain",
     "classify_text",
+    "describe_media",
     "extract_structured_data",
     "main",
     "process_data",
+    "rename_media",
     "rewrite_text",
     "summarize_text",
 ]
