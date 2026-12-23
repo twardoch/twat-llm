@@ -3,17 +3,14 @@
 
 import os
 import socket
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import NoReturn
 
+import httpx
 import llm
 import pytest
 
-from twat_llm import mallmo
-
-LOOPBACK = {"127.0.0.1", "::1", "localhost"}
-DEAD_PROXY_PORT = 9
+from twat_llm import ApiKeySettings
 
 
 def _no_model(model_id: str | None = None, **_kwargs: object) -> NoReturn:
@@ -21,38 +18,23 @@ def _no_model(model_id: str | None = None, **_kwargs: object) -> NoReturn:
     raise llm.UnknownModelError(msg)
 
 
-def _is_local(address: Any) -> bool:
-    if not isinstance(address, tuple):
-        return True  # AF_UNIX path
-    return address[0] in LOOPBACK and address[1] != DEAD_PROXY_PORT
+def _no_network(*args: object, **kwargs: object) -> NoReturn:
+    pytest.fail("Network access is disabled in tests")
 
 
 @pytest.fixture(autouse=True)
-def offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Fail on any connection attempt; strip keys and plugins for subprocesses."""
+def offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Block network access and isolate credentials and plugins."""
     for name in list(os.environ):
         if "KEY" in name.upper() or "TOKEN" in name.upper():
             monkeypatch.delenv(name)
+    monkeypatch.setitem(ApiKeySettings.model_config, "env_file", None)
     monkeypatch.setenv("LLM_USER_PATH", str(tmp_path / "llm"))
     monkeypatch.setenv("LLM_LOAD_PLUGINS", "")
-    # Subprocesses cannot be patched: a dead proxy stops their HTTP traffic.
-    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
-        monkeypatch.setenv(name, f"http://127.0.0.1:{DEAD_PROXY_PORT}")
 
-    attempts: list[Any] = []
+    monkeypatch.setattr(httpx.Client, "send", _no_network)
+    for method in ("getaddrinfo", "gethostbyname", "gethostbyname_ex"):
+        monkeypatch.setattr(socket, method, _no_network)
     for method in ("connect", "connect_ex"):
-        real = getattr(socket.socket, method)
-
-        def guarded(sock: socket.socket, address: Any, _real: Any = real) -> Any:
-            if _is_local(address):
-                return _real(sock, address)
-            attempts.append(address)
-            msg = "network access is disabled in tests"
-            raise OSError(msg)
-
-        monkeypatch.setattr(socket.socket, method, guarded)
+        monkeypatch.setattr(socket.socket, method, _no_network)
     monkeypatch.setattr(llm, "get_model", _no_model)
-    # Retries keep their count but do not wait.
-    monkeypatch.setattr(mallmo._try_model.retry, "sleep", lambda _seconds: None)
-    yield
-    assert not attempts, f"the test tried to reach the network: {attempts}"

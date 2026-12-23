@@ -3,17 +3,15 @@
 
 import concurrent.futures
 import io
-import os
 import re
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from pydantic import ValidationError
 
+import twat_llm
 from twat_llm import __version__
 from twat_llm.mallmo import LLMError, MediaProcessingError, ask, ask_batch, ask_chain
 from twat_llm.twat_llm import ActionConfig, WebSearchParams, process_data
@@ -37,45 +35,17 @@ class TestVersionAndPackageInfo:
 
 
 class TestCLIIntegration:
-    """Test CLI functionality through subprocess calls."""
-
-    def test_cli_help(self):
-        """Test that CLI help command works."""
-        result = subprocess.run(
-            [sys.executable, "-m", "twat_llm", "--help"], capture_output=True, text=True, check=False
-        )
-        combined = result.stdout + result.stderr
-        assert "ask" in combined or "COMMANDS" in combined or "version" in combined
-
-    def test_cli_simple_prompt(self):
-        """Test CLI with simple prompt (may fail due to no LLM configured)."""
-        result = subprocess.run(
-            [sys.executable, "-m", "twat_llm", "ask", "--help"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        # Help should always work
-        assert result.returncode == 0
-
-    def test_cli_batch_file(self):
-        """Test CLI with batch file."""
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
-            f.write("What is 2+2?\n")
-            f.write("Name a programming language.\n")
-            temp_file = f.name
-
-        try:
-            result = subprocess.run(
-                [sys.executable, "-m", "twat_llm", "ask-batch", "--help"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            # Help should always work
-            assert result.returncode == 0
-        finally:
-            os.unlink(temp_file)
+    @pytest.mark.parametrize("command", [[], ["ask", "123"], ["ask-batch", "123"]])
+    def test_cli_help(self, command: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+        with (
+            patch.object(sys, "argv", ["twat-llm", *command, "--help"]),
+            patch("twat_llm.mallmo.ask") as ask_mock,
+            patch("twat_llm.mallmo.ask_batch") as batch,
+        ):
+            twat_llm.main()
+        assert "ask" in capsys.readouterr().out
+        ask_mock.assert_not_called()
+        batch.assert_not_called()
 
 
 class TestEndToEndWorkflow:
@@ -88,7 +58,6 @@ class TestEndToEndWorkflow:
         mock_response = MagicMock()
         mock_response.text.return_value = "Chain response"
         mock_model.prompt.return_value = mock_response
-        mock_model.supports_multimodal = True
         mock_get_model.return_value = mock_model
 
         def transform_text(text):
@@ -199,9 +168,8 @@ class TestConfigurationAndSettings:
 
     def test_default_configurations(self):
         """Test that default configurations are sane."""
-        from twat_llm.mallmo import DEFAULT_FALLBACK_MODELS, DEFAULT_MAX_PROCESSES, DEFAULT_RETRY_ATTEMPTS
+        from twat_llm.mallmo import DEFAULT_FALLBACK_MODELS, DEFAULT_MAX_PROCESSES
 
-        assert DEFAULT_RETRY_ATTEMPTS > 0
         assert DEFAULT_MAX_PROCESSES > 0
         assert len(DEFAULT_FALLBACK_MODELS) > 0
 

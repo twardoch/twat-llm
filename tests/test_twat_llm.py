@@ -2,6 +2,7 @@
 """Test suite for twat_llm."""
 
 import pytest
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pydantic  # Added for ValidationError
 import httpx  # Added for HTTPStatusError and RequestError
@@ -90,10 +91,10 @@ def test_api_key_settings_load_from_env(monkeypatch):
     assert settings.search_api_key == "test_search_key"
 
 
-def test_api_key_settings_no_env(monkeypatch):
-    """Test ApiKeySettings when no environment variables are set."""
-    monkeypatch.delenv("PROXYCURL_API_KEY", raising=False)
-    monkeypatch.delenv("SEARCH_API_KEY", raising=False)
+def test_api_key_settings_no_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The offline fixture must isolate both environment and project credentials."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("SEARCH_API_KEY=dotenv_key\nPROXYCURL_API_KEY=dotenv_key\n")
     settings = ApiKeySettings()
     assert settings.proxycurl_api_key is None
     assert settings.search_api_key is None
@@ -274,15 +275,18 @@ def test_process_data_search_web_missing_api_key(monkeypatch):
 
 
 @patch("twat_llm.twat_llm.httpx.Client")
-def test_process_data_search_web_api_http_error(mock_http_client, monkeypatch):
+def test_process_data_search_web_api_http_error(
+    mock_http_client: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """Test web search when Search API returns an HTTP error."""
     monkeypatch.setenv("SEARCH_API_KEY", "fake_search_key")
+    monkeypatch.setenv("PROXYCURL_API_KEY", "fake_proxy_key")
 
     mock_response = MagicMock()
     mock_response.status_code = 403  # Forbidden
-    mock_response.text = "Subscription inactive"
+    mock_response.text = "Subscription inactive: fake_search_key"
     mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
-        "Client error '403 Forbidden'", request=MagicMock(), response=mock_response
+        "Client error '403 Forbidden' fake_search_key", request=MagicMock(), response=mock_response
     )
 
     mock_client_instance = mock_http_client.return_value.__enter__.return_value
@@ -291,7 +295,11 @@ def test_process_data_search_web_api_http_error(mock_http_client, monkeypatch):
     config = ActionConfig(action_type="search_web", parameters=WebSearchParams(query="test query"))
 
     with pytest.raises(ValueError, match="Failed to retrieve data from Search API"):
-        process_data(config)
+        process_data(config, debug=True)
+    assert "search_web" in caplog.text
+    assert "fake_search_key" not in caplog.text
+    assert "fake_proxy_key" not in caplog.text
+    assert "test query" not in caplog.text
 
 
 @patch("twat_llm.twat_llm.httpx.Client")

@@ -1,3 +1,4 @@
+# this_file: examples/run_action_config_example.py
 """
 Example script to demonstrate using ActionConfig with process_data from twat_llm.
 
@@ -42,7 +43,7 @@ except ImportError:
     raise
 
 
-def main_demonstration():
+def main_demonstration() -> None:
     """Demonstrates person enrichment and web search actions."""
     logger.info("Starting twat_llm demonstration using ActionConfig...")
 
@@ -60,9 +61,7 @@ def main_demonstration():
             action_type="enrich_person",
             parameters=enrich_params
         )
-        logger.info(f"Attempting Person Enrichment with config: {enrich_config.model_dump_json(indent=2, exclude_none=True)}")
         enrich_result = process_data(enrich_config, debug=True)
-        logger.info(f"Person Enrichment Result: {enrich_result}")
         if enrich_result.get("status") == "success":
             print("\nPerson Enrichment Succeeded:") # noqa: T201
             print(f"  Summary: {enrich_result.get('summary')}") # noqa: T201
@@ -70,10 +69,8 @@ def main_demonstration():
             print(f"\nPerson Enrichment Failed: {enrich_result.get('details')}") # noqa: T201
 
     except ValueError as e:
-        logger.warning(f"Person Enrichment failed (e.g., missing API key or bad input): {e}")
         print(f"\nPerson Enrichment Error: {e}") # noqa: T201
     except Exception as e:
-        logger.exception(f"An unexpected error occurred during person enrichment demo: {e!s}")
         print(f"\nUnexpected Person Enrichment Error: {e}") # noqa: T201
 
     # --- Example 2: Web Search ---
@@ -86,9 +83,7 @@ def main_demonstration():
             action_type="search_web",
             parameters=search_params
         )
-        logger.info(f"Attempting Web Search with config: {search_config.model_dump_json(indent=2, exclude_none=True)}")
         search_result = process_data(search_config, debug=True)
-        logger.info(f"Web Search Result: {search_result}")
         if search_result.get("status") == "success":
             print("\nWeb Search Succeeded:") # noqa: T201
             print(f"  Query: {search_result.get('query')}") # noqa: T201
@@ -97,10 +92,8 @@ def main_demonstration():
             print(f"\nWeb Search Failed: {search_result.get('details')}") # noqa: T201
 
     except ValueError as e:
-        logger.warning(f"Web Search failed (e.g., missing API key or bad input): {e}")
         print(f"\nWeb Search Error: {e}") # noqa: T201
     except Exception as e:
-        logger.exception(f"An unexpected error occurred during web search demo: {e!s}")
         print(f"\nUnexpected Web Search Error: {e}") # noqa: T201
 
     logger.info("\nTwat_llm ActionConfig demonstration finished.")
@@ -137,4 +130,3 @@ if __name__ == "__main__":
 #    PROXYCURL_API_KEY="your_proxycurl_key_here"
 #    SEARCH_API_KEY="your_search_api_key_here" (e.g., Brave Search API token)
 # 3. Run `python examples/run_action_config_example.py`
-```

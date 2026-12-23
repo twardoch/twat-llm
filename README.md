@@ -9,7 +9,7 @@ A **Large Language Model** (LLM) is an AI system trained on massive amounts of t
 When you send a prompt, `twat-llm`:
 
 1. Optionally combines your instruction with data you supply.
-1. Selects a model from a priority list, falling back automatically on failure.
+1. Selects a model from a priority list. It can switch models only when the previous model could not have accepted the prompt.
 1. Sends the request over HTTPS to the provider's API.
 1. Returns the model's plain-text reply as a Python string.
 
@@ -27,7 +27,7 @@ This library is aimed at Python developers who need to:
 
 `twat-llm` significantly reduces boilerplate and complexity when working with LLMs and external data by providing:
 
-- **Simplified LLM Interaction:** An easy-to-use API (`mallmo.ask`) for single LLM prompts, supporting model fallbacks and retries.
+- **Simplified LLM Interaction:** Send a prompt with `mallmo.ask` and choose the order of fallback models.
 - **Structured Data Processing:** A high-level interface (`process_data` with `ActionConfig`) for predefined tasks like person data enrichment and web search summarization.
 - **External Service Integration:** Built-in support for services like Proxycurl (LinkedIn data) and Brave Search API, with LLM-powered summarization of their outputs.
 - **Flexible Prompting & Chaining:** Support for direct prompting, incorporating external data into prompts, and chaining multiple LLM calls or Python functions for complex workflows (`mallmo.ask_chain`).
@@ -38,7 +38,7 @@ This library is aimed at Python developers who need to:
 
 ## Installation
 
-Requires Python 3.12 or later.
+Requires Python 3.12 or later and `twat>=3.0.0`.
 
 ```bash
 uv pip install twat-llm
@@ -90,13 +90,17 @@ twat-llm ask "What is the capital of Canada?"
 twat-llm ask "What is in this image?" --media='["photo.jpg"]'
 twat-llm ask "Translate hello to Spanish" --model=gpt-4o-mini
 twat-llm complete "Once upon a time"
-twat-llm ask-batch prompts.txt --output_file=responses.txt --processes=4
-twat-llm ask-chain "input text" --steps='["Summarise this","Translate to French"]'
+twat-llm ask-batch prompts.txt --output-file=responses.txt --processes=4 --overwrite=false
+twat-llm ask-chain "input text" --steps='["Summarise this","Translate to French"]' --model=gpt-4o-mini
 twat-llm list-models
 twat-llm version
 ```
 
-`twat llm ...` takes the same arguments. `twat-llm-ask`, `twat-llm-complete`, `twat-llm-ask-batch`, `twat-llm-ask-chain`, `twat-llm-list-models` and `twat-llm-version` are shortcuts. Images may be JPG, PNG, GIF, BMP, WEBP or TIFF.
+`twat llm ...` and `python -m twat_llm ...` take the same arguments. Each verb also has a standalone command, such as `twat-llm-ask`. Use full option names such as `--model` and `--verbose=false`. Only help has a one-letter shortcut, `-h`. Help never runs the command. Unknown or repeated options fail before dispatch.
+
+Batch output must be a new file unless you pass `--overwrite`. The prompts file is always protected, including links to it. Images may be JPG, PNG, GIF, BMP, WEBP or TIFF. The selected model must accept JPEG attachments.
+
+On a timeout or interrupted response, the request may have been billed. Check with the provider before resubmitting. In a parallel batch, other prompts may already have run.
 
 ### Programmatic Usage
 
@@ -298,13 +302,9 @@ The library's functionality is primarily organized into two main Python modules 
        - If `media_paths` are provided, `_prepare_media` is called for each path.
        - `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). Video processing was previously included but has been removed for MVP streamlining.
        - Processed media are converted to `llm.Attachment` objects.
-     - **Model Fallback & Retry:**
-       - It iterates through a list of model IDs (`model_ids`), (defaults to `DEFAULT_FALLBACK_MODELS` like "gpt-4o-mini", "openrouter/google/gemini-flash-1.5", etc.).
-       - For each model, `_try_model` is called. This function uses `tenacity` for automatic retries with exponential backoff in case of `ModelInvocationError`.
-       - If a model doesn't support multimodal input but media is provided, it's skipped.
-       - The first successful model response is returned.
+     - **Model selection:** `ask` skips models that cannot accept the image and moves to the next model only for a missing key, unknown model, refused connection, DNS failure or HTTP 401 or 429 rejection. Uncertain failures stop the call. The same rules apply to each prompt in a chain or batch.
      - **LLM Interaction:** Uses the `llm` library by Simon Willison to interact with the actual LLM APIs.
-   - **`ask_chain(data, steps)` Function:**
+   - **`ask_chain(data, steps, model_ids=None)` Function:** The selected models apply to every prompt step.
      - Processes an iterable of `steps`. Each step can be:
        - A string (which is treated as an LLM prompt and passed to `ask()`).
        - A Python callable (function/method).
@@ -319,7 +319,7 @@ The library's functionality is primarily organized into two main Python modules 
      - `MediaProcessingError`
      - `ModelInvocationError`
      - `BatchProcessingError`
-   - **CLI:** Includes a `cli` function that uses `python-fire` to expose `ask` and `ask_batch` functionalities via the command line (`python -m twat_llm.mallmo ...`).
+   - **CLI:** The legacy `python -m twat_llm.mallmo` interface accepts a prompt or `--batch_prompts_file` and uses the same batch output checks.
 
 ### Key Libraries and Their Roles
 
@@ -327,8 +327,7 @@ The library's functionality is primarily organized into two main Python modules 
 - **`Pydantic` & `pydantic-settings`:** Used extensively for data validation, defining clear schemas for configurations (`ActionConfig`, parameter models), and loading settings/API keys from environment variables or `.env` files.
 - **`httpx`:** A modern, asynchronous-capable HTTP client (though used synchronously in `twat_llm.py`). It's employed for making requests to external APIs like Proxycurl and Brave Search.
 - **`Pillow` (PIL Fork):** Used in `mallmo.py` for image manipulation tasks, specifically opening, resizing, and converting images before they are sent to multimodal LLMs.
-- **`tenacity`:** Provides robust retry mechanisms for operations that might fail transiently, primarily used in `_try_model` within `mallmo.py` when attempting LLM calls.
-- **`fire`:** Enables the quick creation of a command-line interface for the `mallmo.py` module, making its functions directly accessible from the shell.
+- **`twat`:** Validates command arguments, checks output paths and publishes completed batch files.
 - **`Hatch` & `hatchling`:** The build system and project management tool used for dependency management, environment setup, running scripts (tests, linters), and packaging the library.
 
 ### Configuration Overview

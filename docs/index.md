@@ -11,7 +11,7 @@ A **Large Language Model** (LLM) is an AI system trained on text that can read a
 When you call `ask("Summarise this article", data=long_text)`, the library:
 
 1. **Builds a prompt** — combines your instruction with the data you supply.
-1. **Selects a model** — tries models in priority order, falling back automatically if one fails.
+1. **Selects a model** — switches models only if the previous model could not have accepted the prompt.
 1. **Sends the request** — calls the model's API and waits for the reply.
 1. **Returns plain text** — the model's response as a Python string.
 
@@ -40,8 +40,8 @@ print(reply)  # Paris
 
 | Function                                       | What it does                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| `ask(prompt, data, model_ids, media_paths)`    | Send one prompt, get one reply. Tries models in order until one works. |
-| `ask_chain(data, steps)`                       | Pipe text through a sequence of prompt steps or Python functions.      |
+| `ask(prompt, data, model_ids, media_paths)`    | Send one prompt. Timeouts and interrupted responses stop the call.     |
+| `ask_chain(data, steps, model_ids=None)`        | Pipe text through a sequence of prompt steps or Python functions.      |
 | `ask_batch(prompts, model_ids, num_processes)` | Process many prompts in parallel using multiple CPU cores.             |
 
 ## Stable text adapters (used by `twat-text`)
@@ -69,7 +69,7 @@ Use `adapter_call(operation, text, **kwargs)` for a single dispatch point.
 ```bash
 twat-llm ask --prompt "Translate to French" --data "Hello world"
 twat-llm ask-batch --prompts-file prompts.txt --output-file responses.txt
-twat-llm ask-chain --data "raw text" --steps "Summarise" "Translate to Spanish"
+twat-llm ask-chain --data "raw text" --steps='["Summarise","Translate to Spanish"]'
 twat-llm list-models
 twat-llm version
 ```

@@ -128,7 +128,6 @@ def _handle_enrich_person(params: PersonEnrichmentParams, api_keys: ApiKeySettin
     proxycurl_endpoint_url = "https://nubela.co/proxycurl/api/linkedin/person-profile"
     api_params = {"url": str(params.linkedin_profile_url)}
 
-    logger.info(f"Contacting Proxycurl API for LinkedIn URL: {params.linkedin_profile_url}")
     try:
         with httpx.Client() as client:
             response = client.get(proxycurl_endpoint_url, headers=headers, params=api_params, timeout=30.0)
@@ -153,15 +152,12 @@ def _handle_enrich_person(params: PersonEnrichmentParams, api_keys: ApiKeySettin
             "summary": summary,
         }
     except httpx.HTTPStatusError as e:
-        logger.error(f"Proxycurl API request failed: {e!s} - Response: {e.response.text}")
-        msg = f"Failed to retrieve data from Proxycurl: {e!s}"
+        msg = f"Failed to retrieve data from Proxycurl: HTTP {e.response.status_code}"
         raise ValueError(msg) from e
     except httpx.RequestError as e:
-        logger.error(f"Proxycurl API request failed: {e!s}")
-        msg = f"Failed to connect to Proxycurl: {e!s}"
+        msg = "Failed to connect to Proxycurl"
         raise ValueError(msg) from e
     except Exception as e:
-        logger.exception(f"An unexpected error occurred during person enrichment: {e!s}")
         msg = f"An unexpected error occurred: {e!s}"
         raise ValueError(msg) from e
 
@@ -178,7 +174,6 @@ def _handle_search_web(params: WebSearchParams, api_keys: ApiKeySettings) -> dic
     headers = {"X-Subscription-Token": api_key, "Accept": "application/json"}
     api_params = {"q": params.query}
 
-    logger.info(f"Contacting Brave Search API for query: {params.query}")
     try:
         with httpx.Client() as client:
             response = client.get(brave_search_api_url, headers=headers, params=api_params, timeout=20.0)
@@ -202,15 +197,12 @@ def _handle_search_web(params: WebSearchParams, api_keys: ApiKeySettings) -> dic
             "summary": summary,
         }
     except httpx.HTTPStatusError as e:
-        logger.error(f"Brave Search API request failed: {e!s} - Response: {e.response.text}")
-        msg = f"Failed to retrieve data from Search API: {e!s}"
+        msg = f"Failed to retrieve data from Search API: HTTP {e.response.status_code}"
         raise ValueError(msg) from e
     except httpx.RequestError as e:
-        logger.error(f"Brave Search API request failed: {e!s}")
-        msg = f"Failed to connect to Search API: {e!s}"
+        msg = "Failed to connect to Search API"
         raise ValueError(msg) from e
     except Exception as e:
-        logger.exception(f"An unexpected error occurred during web search: {e!s}")
         msg = f"An unexpected error occurred: {e!s}"
         raise ValueError(msg) from e
 
@@ -230,7 +222,7 @@ def process_data(config: ActionConfig, *, debug: bool = False) -> dict[str, Any]
     """
     if debug:
         logger.setLevel(logging.DEBUG)
-        logger.debug(f"Debug mode enabled. Received config: {config.model_dump_json(indent=2)}")
+        logger.debug("action_type=%s", config.action_type)
 
     if config.action_type == "enrich_person":
         if not isinstance(config.parameters, PersonEnrichmentParams):

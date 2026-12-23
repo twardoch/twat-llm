@@ -1,5 +1,5 @@
 ---
-this_file: LOG.md
+this_file: CHANGELOG.md
 ---
 
 # Changelog
@@ -14,16 +14,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Require Python 3.12 or later.
+- Require `twat>=3.0.0` for all command entry points and batch file publication. Numeric-looking paths and prompts stay text. Use full option names. Unknown, abbreviated and repeated options fail before execution, and `-h` or `--help` never runs a command.
+- Fall back only after a known failure before acceptance or an explicit HTTP 401 or 429 rejection. Timeouts and response errors stop the prompt with a possible billing warning, including in batches and chains.
+- Batch output now requires `--overwrite` to replace an existing file.
 - The test suite runs offline.
 
 ### Removed
 
+- Direct Fire and Tenacity dependencies, the private flag parser and automatic retries of failed model calls.
 - The unused `rich` dependency and `fs` extra, the unused packages in the `all` extra, the `Makefile`, `DEVELOPMENT.md`, a packaged agent file and one diagnostic example.
 
 ### Fixed
 
 - `--verbose` accepts `true` or `false` in any case and rejects other values.
-- `ask-batch` refuses to write its output over the prompts file.
+- Both batch interfaces expand paths and reject input aliases before calling a model. They publish results only after the batch succeeds.
+- Honor `--model` at every prompt step of `ask-chain` and print each command result once.
+- Use `llm` attachment types and send resized images as JPEG attachments.
+- Keep credentials out of debug and example logs. Isolate tests from dotenv files and check the benchmark's recovery response on every run.
 
 ## [Unreleased]
 

@@ -11,7 +11,7 @@ This module wraps ``llm`` with three useful additions:
 
 :func:`ask`
     Send a prompt to one model, with automatic fallback to the next model in
-    ``model_ids`` if a call fails.  Optionally attach image files (JPEG, PNG,
+    ``model_ids`` only after a known rejection.  Optionally attach image files (JPEG, PNG,
     GIF, WebP, BMP, TIFF) for multimodal prompts — images are resized to
     512 x 512 before sending to keep token usage reasonable.
 
@@ -34,30 +34,26 @@ from __future__ import annotations
 
 import io
 import os
+import socket
 import sys
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
+from copy import copy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-# import cv2 # Removed: opencv-python-headless dependency removed for MVP
 import llm
-from fire import Fire  # type: ignore[import-untyped]
+from llm.errors import NeedsKeyException
 from PIL import Image
 from PIL.Image import Resampling
-from tenacity import (
-    RetryError,
-    retry,
-    retry_if_exception_type,
-    stop_after_attempt,
-    wait_exponential,
-)
+from twat.common.cli import run_cli
+from twat.common.files import atomic_output, check_output
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
 
-DEFAULT_RETRY_ATTEMPTS: int = 2
 MAX_STEP_TUPLE_LENGTH: int = 2
 DEFAULT_MAX_PROCESSES: int = 4
 
@@ -70,7 +66,7 @@ DEFAULT_FALLBACK_MODELS: list[str] = [
 ]
 
 
-class LLMError(Exception):
+class LLMError(RuntimeError):
     """Base exception class for LLM errors."""
 
 
@@ -163,38 +159,52 @@ def _prepare_media(path: Path) -> bytes:
         raise MediaProcessingError(msg) from e
 
 
-@retry(
-    retry=retry_if_exception_type(ModelInvocationError),
-    stop=stop_after_attempt(DEFAULT_RETRY_ATTEMPTS + 1),  # +1 because first attempt is not a "retry"
-    wait=wait_exponential(multiplier=1, min=4, max=10),
-    reraise=True,
-)
+class _RejectedError(ModelInvocationError):
+    """The provider could not have accepted this prompt."""
+
+
 def _try_model(prompt: str, model_id: str, attachments: list[llm.Attachment] | None = None) -> str:
-    """Try a single model with retry logic."""
+    """Submit once. llm may defer key lookup and submission until text()."""
     try:
         model = llm.get_model(model_id)
-        if not model.supports_multimodal and attachments:  # type: ignore[attr-defined]
-            msg = f"Model {model_id} does not support multimodal inputs, but attachments were provided."
-            raise ModelInvocationError(msg)
-        response = model.prompt(prompt, attachments=attachments)
-        text_response = response.text()
-        if text_response is None:  # Handle cases where response.text() might be None
-            msg = f"Model {model_id} returned an empty response."
-            raise ModelInvocationError(msg)
-        return text_response
-    except llm.UnknownModelError as e:
-        msg = f"Unknown model: {model_id}. {e!s}"
-        raise ModelInvocationError(msg) from e
-    except RetryError:  # Let tenacity's RetryError propagate if all attempts fail
+        if attachments and any(item.type not in model.attachment_types for item in attachments):
+            msg = f"Model {model_id} does not support multimodal inputs of this type."
+            raise _RejectedError(msg)
+        if type(model).__module__ == "llm.default_plugins.openai_models":
+            # The bundled OpenAI client retries timeouts by default. Keep the registry instance intact.
+            get_client = model.get_client
+            model = copy(model)
+            model.get_client = lambda key: get_client(key).with_options(max_retries=0)
+        text = model.prompt(prompt, attachments=attachments).text()
+        if text is None:
+            msg = "Empty response"
+            raise ValueError(msg)
+        return text
+    except _RejectedError:
         raise
-    except Exception as e:
-        msg = f"Error invoking model {model_id}: {e!s}"
-        raise ModelInvocationError(msg) from e
+    except llm.UnknownModelError:
+        msg = f"Unknown model: {model_id}"
+        raise _RejectedError(msg) from None
+    except Exception as exc:
+        cause = exc
+        # The SDK, HTTPX and httpcore each wrap connection failures.
+        while type(cause).__name__ in {"APIConnectionError", "ConnectError"} and cause.__cause__ is not None:
+            cause = cause.__cause__
+        if isinstance(cause, (NeedsKeyException, ConnectionRefusedError, socket.gaierror)):
+            msg = f"Cannot submit to {model_id}: {type(cause).__name__}"
+            raise _RejectedError(msg) from None
+        status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+        if status in (401, 429):
+            msg = f"Model {model_id} rejected the request (HTTP {status})"
+            raise _RejectedError(msg) from None
+        msg = f"Error invoking model {model_id} ({type(exc).__name__}). The request may have been billed."
+        raise ModelInvocationError(msg) from None
 
 
 def _process_step(
     step: str | Callable[..., Any] | tuple[str | Callable[..., Any], dict[str, Any]],
     current_data: str,
+    model_ids: Sequence[str] | None = None,
 ) -> str:
     """Process a single step in the chain and return the result."""
     processor: str | Callable[..., Any]
@@ -216,9 +226,9 @@ def _process_step(
     if callable(processor):
         result = processor(current_data, **kwargs)
     elif isinstance(processor, str):
-        # Type checker might complain here if 'ask' is not yet fully defined or imported in a way it can resolve.
-        # For now, assuming 'ask' will be available in the scope this function is used.
-        result = ask(prompt=processor, data=current_data, **kwargs)  # type: ignore[misc]
+        if model_ids is not None:
+            kwargs = {**kwargs, "model_ids": model_ids}
+        result = ask(prompt=processor, data=current_data, **kwargs)
     else:
         msg = f"Step processor must be either a function or string, got {type(processor)}"
         raise TypeError(  # Should be unreachable due to earlier checks
@@ -231,12 +241,14 @@ def _process_step(
 def ask_chain(
     data: str,
     steps: Iterable[str | Callable[..., Any] | tuple[str | Callable[..., Any], dict[str, Any]]],
+    model_ids: Sequence[str] | None = None,
 ) -> str:
     """
     Process a chain of steps where each step is either a function call or a prompt.
 
     Args:
         data: The initial input string to process.
+        model_ids: Models to use for every prompt step.
         steps: Iterable of steps. Each step can be:
             - A string (prompt).
             - A function (Callable[[str, ...], Any]).
@@ -251,7 +263,7 @@ def ask_chain(
     """
     current_data = data
     for step_item in steps:  # Renamed to avoid conflict with outer 'step' if this were nested
-        current_data = _process_step(step_item, current_data)
+        current_data = _process_step(step_item, current_data, model_ids)
     return current_data
 
 
@@ -268,7 +280,7 @@ def ask(
         prompt: The text prompt to send.
         data: Optional input data to be incorporated into the prompt.
         model_ids: List of model IDs to try in order. Defaults to DEFAULT_FALLBACK_MODELS.
-        media_paths: Optional list of paths to image or video files to attach.
+        media_paths: Optional list of paths to image files to attach.
 
     Returns:
         String response from the LLM.
@@ -281,45 +293,21 @@ def ask(
     if data:
         prompt = prompt.replace("$input", data) if "$input" in prompt else f"{prompt}:\n\n<input>{data}</input>"
 
-    models_to_try_list = list(model_ids) if model_ids is not None else DEFAULT_FALLBACK_MODELS
-    if not models_to_try_list:  # Ensure there's at least one model to try
+    models = DEFAULT_FALLBACK_MODELS if model_ids is None else model_ids
+    if not models:
         msg = "No model_ids provided and no default models configured."
         raise ValueError(msg)
 
-    attachments_list: list[llm.Attachment] | None = None
-    if media_paths:
-        attachments_list = []
-        for p_item in media_paths:
-            path = Path(p_item)  # Ensure it's a Path object
-            try:
-                image_bytes = _prepare_media(path)
-                # Assuming JPEG for all prepared media for simplicity, adjust if other formats are possible
-                attachments_list.append(llm.Attachment(content=image_bytes, content_type="image/jpeg"))
-            except MediaProcessingError:
-                raise
-            except Exception as e:
-                msg = f"Unexpected error processing media file {path}: {e!s}"
-                raise MediaProcessingError(msg) from e
-
-    last_error: Exception | None = None
-    for model_id in models_to_try_list:
+    attachments = [
+        llm.Attachment(type="image/jpeg", content=_prepare_media(Path(path).expanduser())) for path in media_paths or ()
+    ]
+    for model_id in models:
         try:
-            return _try_model(prompt, model_id, attachments_list)
-        except ModelInvocationError as e:
-            last_error = e
-            # print(f"Model {model_id} failed: {e!s}", file=sys.stderr) # Optional: log attempt failure
-            continue
-        except Exception as e:  # Should ideally not happen if _try_model handles its errors well
-            last_error = e
-            # print(f"Unexpected error with model {model_id}: {e!s}", file=sys.stderr) # Optional: log attempt failure
-            continue
-
-    if last_error:
-        msg = f"All models failed. Last error: {last_error!s}"
-        raise LLMError(msg) from last_error
-    # This case should be rare if models_to_try_list was not empty initially
-    msg = "All models failed, but no specific error was captured (this indicates an issue with the model list or retry logic)."
-    raise LLMError(msg)
+            return _try_model(prompt, model_id, attachments or None)
+        except _RejectedError as exc:
+            last_error = exc
+    msg = f"All models failed. Last error: {last_error}"
+    raise LLMError(msg) from last_error
 
 
 def _process_single_prompt_for_batch(
@@ -375,90 +363,73 @@ def ask_batch(
         raise BatchProcessingError(msg) from e
 
 
+def _batch_file(
+    prompts_file: str | Path,
+    output_file: str | Path | None,
+    model: str | None,
+    processes: int | None,
+    *,
+    overwrite: bool,
+    legacy: bool = False,
+) -> None:
+    """Preflight both paths and stage the destination before submitting prompts."""
+    source = Path(prompts_file).expanduser()
+    output = Path(output_file).expanduser() if output_file is not None else None
+    if output is not None:
+        check_output(output, [source], overwrite=overwrite)
+        if output.is_dir():
+            raise IsADirectoryError(str(output))
+    try:
+        prompts = [line.strip() for line in source.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except (OSError, UnicodeError) as exc:
+        msg = f"Error reading batch prompts file: {exc}"
+        raise ValueError(msg) from exc
+    if not prompts:
+        print("No prompts found in batch file." if legacy else "No prompts found.", file=sys.stderr)
+        if legacy:
+            sys.exit(0)
+        return
+
+    stage = atomic_output(output, inputs=[source], overwrite=overwrite) if output is not None else nullcontext()
+    with stage as temp:
+        if legacy:
+            print(f"Processing {len(prompts)} prompts in batch mode...")
+        results = ask_batch(prompts, model_ids=[model] if model else None, num_processes=processes)
+        if temp is not None:
+            temp.write_text("\n".join(results) + "\n", encoding="utf-8")
+    if output is not None:
+        print(f"Batch output written to {output}" if legacy else f"Wrote {len(results)} responses to {output}")
+    else:
+        for index, result in enumerate(results, 1):
+            print(f"Response for prompt {index}:\n{result}" if legacy else result)
+
+
 def cli(  # noqa: PLR0917
     prompt: str | None = None,
     model: str | None = None,
-    media: list[str] | None = None,
+    media: list[Path] | None = None,
     batch_prompts_file: str | None = None,
     output_file: str | None = None,
     processes: int | None = None,
+    *,
+    overwrite: bool = False,
 ) -> None:
-    """
-    CLI interface for LLM interactions.
-
-    Args:
-        prompt: The text prompt to send to the LLM.
-        model: Optional specific model ID to use.
-        media: Optional list of media file paths.
-        batch_prompts_file: Path to a file with prompts (one per line) for batch processing.
-        output_file: Path to save batch output (one response per line).
-        processes: Number of processes for batch processing.
-    """
-    if (
-        batch_prompts_file
-        and output_file
-        and os.path.exists(output_file)
-        and os.path.samefile(output_file, batch_prompts_file)
-    ):
-        print("Error: the output file is the prompts file.", file=sys.stderr)
-        sys.exit(1)
-
-    model_ids_list: Sequence[str] | None = [model] if model else None
-    media_paths_list: Sequence[Path] | None = [Path(p) for p in media] if media else None
-
+    """Send a prompt, or process one prompt per line from a batch file."""
     try:
-        if batch_prompts_file:
-            try:
-                with open(batch_prompts_file, encoding="utf-8") as f:
-                    prompts_for_batch = [line.strip() for line in f if line.strip()]
-            except Exception as e:  # pylint: disable=broad-except
-                print(f"Error reading batch prompts file: {e!s}", file=sys.stderr)
-                sys.exit(1)
-                return
-
-            if not prompts_for_batch:
-                print("No prompts found in batch file.", file=sys.stderr)
-                sys.exit(0)
-                return
-
-            print(f"Processing {len(prompts_for_batch)} prompts in batch mode...")
-            responses = ask_batch(
-                prompts_for_batch,
-                model_ids=model_ids_list,
-                num_processes=processes,
-            )
-            if output_file:
-                try:
-                    with open(output_file, "w", encoding="utf-8") as f:
-                        for response_text in responses:
-                            f.write(response_text + "\n")
-                    print(f"Batch output written to {output_file}")
-                except Exception as e:  # pylint: disable=broad-except
-                    print(f"Error writing output file: {e!s}", file=sys.stderr)
-                    sys.exit(1)
-            else:
-                for i, response_text in enumerate(responses, 1):
-                    print(f"Response for prompt {i}:\n{response_text}")
-
+        if batch_prompts_file is not None:
+            _batch_file(batch_prompts_file, output_file, model, processes, overwrite=overwrite, legacy=True)
         elif prompt:
-            response_text = ask(
-                prompt,
-                data=None,
-                model_ids=model_ids_list,
-                media_paths=media_paths_list,
-            )
-            print(response_text)
+            print(ask(prompt, data=None, model_ids=[model] if model else None, media_paths=media))
         else:
             print("Error: You must provide a 'prompt' or use '--batch_prompts_file'.", file=sys.stderr)
             sys.exit(1)
-
-    except LLMError as e:
-        print(f"LLM Error: {e!s}", file=sys.stderr)
+    except LLMError as exc:
+        print(f"LLM Error: {exc}", file=sys.stderr)
         sys.exit(1)
-    except Exception as e:  # pylint: disable=broad-except
-        print(f"Error: {e!s}", file=sys.stderr)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    Fire(cli)
+    run_cli(cli, name="python -m twat_llm.mallmo")

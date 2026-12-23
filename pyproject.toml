@@ -59,14 +59,12 @@ classifiers = [
 ]
 # Runtime Dependencies
 dependencies = [
-  "twat>=1.8.1",              # Main twat package
+  "twat>=3.0.0",              # Main twat package
   "pydantic>=2.0.0",          # For data validation and settings management
   "pydantic-settings>=2.0.0", # For settings management (e.g., .env files)
   "httpx>=0.25.0",            # HTTP client for making API requests
   "llm>=0.8",                 # LLM library by Simon Willison
   "Pillow>=9.0.0",            # For image processing (PIL)
-  "tenacity>=8.0.0",          # For retrying operations
-  "fire>=0.5.0",              # Google Fire for CLI generation
   "loguru>=0.6.0",            # Structured logging
   # "opencv-python-headless>=4.0.0" # Removed for MVP streamlining; was for video processing
 ]
@@ -114,9 +112,7 @@ dev = [
   "ruff>=0.9.6",       # Fast Python linter
   "mypy>=1.15.0",      # Static type checker
   "types-Pillow",      # Type stubs for Pillow
-  # "types-tenacity", # Type stubs for tenacity - Removed temporarily to resolve uv issue
   # Consider adding cv2-stubs if specific typing issues persist with opencv
-  # Consider adding types-fire if CLI typing issues persist
 ]
 
 docs = [

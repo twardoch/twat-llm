@@ -1,3 +1,4 @@
+# this_file: examples/example_people_script.py
 """
 Example script to demonstrate person enrichment using twat_llm.
 
@@ -37,14 +38,13 @@ except ImportError:
     raise
 
 
-def enrich_person_example(linkedin_url: str):
+def enrich_person_example(linkedin_url: str) -> None:
     """
     Demonstrates enriching a person's profile using their LinkedIn URL.
 
     Args:
         linkedin_url: The LinkedIn profile URL to enrich.
     """
-    logger.info(f"Attempting to enrich profile for LinkedIn URL: {linkedin_url}")
 
     # 1. Create PersonEnrichmentParams
     # For MVP, we primarily use linkedin_profile_url.
@@ -65,7 +65,6 @@ def enrich_person_example(linkedin_url: str):
 
     # 3. Call process_data
     try:
-        logger.info(f"Sending request with config: {enrich_action_config.model_dump_json(indent=2, exclude_none=True)}")
         result = process_data(enrich_action_config, debug=True) # Enable debug for more verbose logging
 
         logger.info("\n--- Person Enrichment Result ---")
@@ -77,11 +76,9 @@ def enrich_person_example(linkedin_url: str):
             print(f"Enrichment failed. Details: {result.get('details', 'No details provided.')}") # noqa: T201
 
     except ValueError as ve:
-        logger.error(f"Configuration or API error during person enrichment: {ve}")
         print(f"Error: {ve}") # noqa: T201
         print("Please ensure PROXYCURL_API_KEY is set correctly in your environment or .env file.") # noqa: T201
     except Exception as e:
-        logger.exception(f"An unexpected error occurred during person enrichment: {e}")
         print(f"An unexpected error occurred: {e}") # noqa: T201
 
 
@@ -115,4 +112,3 @@ if __name__ == "__main__":
 #    with your PROXYCURL_API_KEY:
 #    PROXYCURL_API_KEY="your_key_here"
 # 3. Run `python examples/example_people_script.py`
-```

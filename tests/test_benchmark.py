@@ -1,6 +1,7 @@
 # this_file: tests/test_benchmark.py
 """Benchmark tests for twat_llm package."""
 
+import llm
 import pytest
 from unittest.mock import patch, MagicMock
 import concurrent.futures
@@ -20,7 +21,6 @@ class TestPerformanceBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "Benchmark response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             result = benchmark(ask, "Benchmark prompt")
@@ -104,7 +104,6 @@ class TestScalabilityBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "Concurrent response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             def run_concurrent_asks():
@@ -161,7 +160,6 @@ class TestMemoryBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "Large text response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             result = benchmark(ask, large_text)
@@ -179,7 +177,6 @@ class TestThroughputBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "Sequential response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             def process_sequential():
@@ -209,7 +206,6 @@ class TestThroughputBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "Mixed workload response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             def mixed_workload():
@@ -239,7 +235,6 @@ class TestLatencyBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "First call response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             result = benchmark(ask, "First call prompt")
@@ -253,7 +248,6 @@ class TestLatencyBenchmarks:
             mock_response = MagicMock()
             mock_response.text.return_value = "Subsequent call response"
             mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
             mock_get_model.return_value = mock_model
 
             # Make a warmup call
@@ -267,26 +261,14 @@ class TestLatencyBenchmarks:
     def test_error_handling_latency(self, benchmark):
         """Test latency when errors occur."""
         with patch("twat_llm.mallmo.llm.get_model") as mock_get_model:
-            mock_get_model.side_effect = [
-                Exception("First model failed"),
-                Exception("Second model failed"),
-                MagicMock(),
-            ]
+            model = MagicMock(spec_set=llm.Model)
+            model.prompt.return_value.text.return_value = "Error recovery response"
 
-            # The third call should succeed
-            mock_model = MagicMock()
-            mock_response = MagicMock()
-            mock_response.text.return_value = "Error recovery response"
-            mock_model.prompt.return_value = mock_response
-            mock_model.supports_multimodal = True
-            mock_get_model.return_value = mock_model
+            def recover() -> str:
+                mock_get_model.side_effect = [llm.UnknownModelError(), llm.UnknownModelError(), model]
+                return ask("Error handling prompt")
 
-            try:
-                benchmark(ask, "Error handling prompt")
-                # May succeed or fail depending on fallback logic
-            except Exception:  # noqa: S110
-                # Error handling latency is still measurable
-                pass
+            assert benchmark(recover) == "Error recovery response"
 
 
 class TestResourceUtilizationBenchmarks:

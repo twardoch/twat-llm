@@ -1,181 +1,103 @@
 # this_file: tests/test_cli.py
-"""CLI smoke tests for twat-llm Fire interface.
+"""Run the module, plugin and registered script targets in the offline test process."""
 
-All tests use subprocess so they exercise the real entry-point path.
-No real LLM API calls are made; tests only verify --help / version output
-and module importability.
-"""
-
-from __future__ import annotations
-
-import subprocess
+import runpy
 import sys
+import tomllib
+from importlib.metadata import EntryPoint
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+import twat_llm
+from twat_llm.__main__ import COMMANDS
 
 
-def _run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    """Run python -m twat_llm with given args."""
-    return subprocess.run(
-        [sys.executable, "-m", "twat_llm", *args],
-        capture_output=True,
-        text=True,
-        check=check,
-    )
+def _module(*args: str) -> int:
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.delitem(sys.modules, "twat_llm.__main__", raising=False)
+        monkeypatch.setattr(sys, "argv", ["twat-llm", *args])
+        try:
+            runpy.run_module("twat_llm", run_name="__main__")
+        except SystemExit as exc:
+            return exc.code if isinstance(exc.code, int) else 1
+    return 0
 
 
-# ---------------------------------------------------------------------------
-# Module-level --help
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("args", [(), ("--help",), ("--", "--version")])
+def test_module_help(args: tuple[str, ...], capsys: pytest.CaptureFixture[str]) -> None:
+    assert _module(*args) == 0
+    assert "ask" in capsys.readouterr().out
 
 
-def test_help_exits_zero() -> None:
-    """python -m twat_llm --help exits 0 and prints command listing."""
-    result = _run("--help")
-    assert result.returncode == 0
-    # Fire prints help to stderr
-    combined = result.stdout + result.stderr
-    assert "ask" in combined or "COMMANDS" in combined or "version" in combined
+def test_version_prints_once(capsys: pytest.CaptureFixture[str]) -> None:
+    assert _module("version") == 0
+    assert capsys.readouterr().out == f"{twat_llm.__version__}\n"
 
 
-def test_no_args_exits_zero() -> None:
-    """python -m twat_llm (no args) exits 0 — Fire prints usage."""
-    result = subprocess.run(
-        [sys.executable, "-m", "twat_llm"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    # Fire may exit non-zero with no args but should still print help
-    combined = result.stdout + result.stderr
-    assert "ask" in combined or "version" in combined or "COMMANDS" in combined
+@pytest.mark.parametrize(
+    ("verb", "topic"),
+    [
+        ("ask", "prompt"),
+        ("complete", "prompt"),
+        ("ask-batch", "prompts_file"),
+        ("ask-chain", "steps"),
+        ("list-models", "models"),
+        ("version", "version"),
+    ],
+)
+def test_command_help(verb: str, topic: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _module(verb, "--help") == 0
+    help_text = capsys.readouterr().out
+    assert f"twat-llm {verb}" in help_text
+    assert topic in help_text.lower()
 
 
-# ---------------------------------------------------------------------------
-# version leaf
-# ---------------------------------------------------------------------------
+def test_registered_scripts(capsys: pytest.CaptureFixture[str]) -> None:
+    scripts = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())["project"]["scripts"]
+    assert set(COMMANDS) == {"ask", "complete", "ask-batch", "ask-chain", "list-models", "version"}
+    assert set(scripts) == {"twat-llm", *(f"twat-llm-{verb}" for verb in COMMANDS)}
+    for name, target in scripts.items():
+        with patch.object(sys, "argv", [name, "--help"]):
+            EntryPoint(name=name, value=target, group="console_scripts").load()()
+        assert name in capsys.readouterr().out
 
 
-def test_version_prints_semver() -> None:
-    """python -m twat_llm version prints a semver-like string."""
-    result = _run("version")
-    assert result.returncode == 0
-    version = result.stdout.strip()
-    # Should look like X.Y.Z or X.Y.Z.postN
-    assert "." in version, f"Unexpected version output: {version!r}"
+def test_list_models_runs(capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("llm.plugins.LLM_LOAD_PLUGINS", ""):
+        assert _module("list-models") == 0
+    assert "gpt-4o-mini" in capsys.readouterr().out.splitlines()
 
 
-def test_version_flag() -> None:
-    """python -m twat_llm -- --version is handled gracefully (no crash)."""
-    result = subprocess.run(
-        [sys.executable, "-m", "twat_llm", "--", "--version"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    # May exit non-zero (fire doesn't support --version at top level),
-    # but must not traceback-crash with ImportError
-    assert "ImportError" not in result.stderr
-    assert "ModuleNotFoundError" not in result.stderr
+def test_legacy_module_preserves_prompt(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.delitem(sys.modules, "twat_llm.mallmo")
+    monkeypatch.setattr(sys, "argv", ["mallmo", "123", "--model=42", "--overwrite=false"])
+    with patch("llm.get_model") as get_model:
+        get_model.return_value.prompt.return_value.text.return_value = "reply"
+        runpy.run_module("twat_llm.mallmo", run_name="__main__")
+    get_model.assert_called_once_with("42")
+    get_model.return_value.prompt.assert_called_once_with("123", attachments=None)
+    assert capsys.readouterr().out == "reply\n"
 
 
-# ---------------------------------------------------------------------------
-# Per-leaf --help
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("option", ["--verbsoe=false", "-m=other", "--help"])
+def test_full_command_does_not_run_on_invalid_option_or_help(option: str) -> None:
+    with patch("twat_llm.mallmo.ask", return_value="reply") as ask:
+        assert _module("ask", "hello", option) == (0 if option == "--help" else 2)
+        ask.assert_not_called()
 
 
-def test_ask_help() -> None:
-    """python -m twat_llm ask --help exits 0."""
-    result = _run("ask", "--help")
-    assert result.returncode == 0
-    combined = result.stdout + result.stderr
-    assert "prompt" in combined.lower()
+def test_plugin_preserves_text_and_prints_once(capsys: pytest.CaptureFixture[str]) -> None:
+    with patch.object(sys, "argv", ["twat.llm", "ask", "123", "--data=001", "--model=42", "--media=[123]"]):
+        with patch("twat_llm.mallmo.ask", return_value="reply") as ask:
+            twat_llm.main()
+    ask.assert_called_once_with(prompt="123", data="001", model_ids=["42"], media_paths=[Path("123")])
+    assert capsys.readouterr().out == "reply\n"
 
 
-def test_complete_help() -> None:
-    """python -m twat_llm complete --help exits 0."""
-    result = _run("complete", "--help")
-    assert result.returncode == 0
-    combined = result.stdout + result.stderr
-    assert "prompt" in combined.lower()
-
-
-def test_ask_batch_help() -> None:
-    """python -m twat_llm ask-batch --help exits 0."""
-    result = _run("ask-batch", "--help")
-    assert result.returncode == 0
-    combined = result.stdout + result.stderr
-    assert "prompts" in combined.lower() or "file" in combined.lower()
-
-
-def test_ask_chain_help() -> None:
-    """python -m twat_llm ask-chain --help exits 0."""
-    result = _run("ask-chain", "--help")
-    assert result.returncode == 0
-    combined = result.stdout + result.stderr
-    assert "data" in combined.lower() or "steps" in combined.lower()
-
-
-def test_list_models_help() -> None:
-    """python -m twat_llm list-models --help exits 0."""
-    result = _run("list-models", "--help")
-    assert result.returncode == 0
-
-
-# ---------------------------------------------------------------------------
-# cmd_* entry-point helpers (importable)
-# ---------------------------------------------------------------------------
-
-
-def test_cmd_helpers_importable() -> None:
-    """All cmd_* helpers import without error."""
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            (
-                "from twat_llm.__main__ import ("
-                "cmd_ask, cmd_complete, cmd_ask_batch, cmd_ask_chain, "
-                "cmd_list_models, cmd_version, main, COMMANDS"
-                "); assert set(COMMANDS) == {'ask','complete','ask-batch','ask-chain','list-models','version'}"
-            ),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert result.returncode == 0
-
-
-def test_commands_dict_keys() -> None:
-    """COMMANDS dict contains exactly the expected keys."""
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from twat_llm.__main__ import COMMANDS; print(sorted(COMMANDS.keys()))",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert result.returncode == 0
-    output = result.stdout.strip()
-    for key in ("ask", "complete", "ask-batch", "ask-chain", "list-models", "version"):
-        assert key in output, f"Missing key {key!r} in COMMANDS: {output}"
-
-
-# ---------------------------------------------------------------------------
-# list-models (no API call — just exercises llm.get_models() path)
-# ---------------------------------------------------------------------------
-
-
-def test_list_models_runs() -> None:
-    """python -m twat_llm list-models exits 0 (llm ships built-in models)."""
-    result = subprocess.run(
-        [sys.executable, "-m", "twat_llm", "list-models"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    # llm may have 0 models installed but must not crash
-    assert "ImportError" not in result.stderr
-    assert "ModuleNotFoundError" not in result.stderr
+def test_chain_uses_chosen_model_for_each_prompt(capsys: pytest.CaptureFixture[str]) -> None:
+    with patch("twat_llm.mallmo.ask", side_effect=["first", "last"]) as ask:
+        assert _module("ask-chain", "foo", '--steps=["summary","translate"]', "--model=chosen") == 0
+    assert [call.kwargs["model_ids"] for call in ask.call_args_list] == [["chosen"], ["chosen"]]
+    assert capsys.readouterr().out == "last\n"

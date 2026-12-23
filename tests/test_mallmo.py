@@ -1,8 +1,11 @@
 # this_file: tests/test_mallmo.py
 """Test suite for twat_llm.mallmo."""
 
+import socket
+import httpx
 import pytest
-from unittest.mock import patch, MagicMock, mock_open
+from llm.errors import NeedsKeyException
+from unittest.mock import patch, MagicMock
 from pathlib import Path
 import io
 
@@ -106,7 +109,6 @@ def test_try_model_success(mock_get_model):
     mock_response = MagicMock(spec=llm.Response)
     mock_response.text.return_value = "Successful response"
     mock_llm_model_instance.prompt.return_value = mock_response
-    mock_llm_model_instance.supports_multimodal = True
     mock_get_model.return_value = mock_llm_model_instance
 
     result = _try_model("Test prompt", "test-model")
@@ -128,10 +130,9 @@ def test_try_model_failure_prompt_error(mock_get_model):
     """Test model invocation failure during prompt execution."""
     mock_llm_model_instance = MagicMock(spec=llm.Model)
     mock_llm_model_instance.prompt.side_effect = Exception("Prompt error")
-    mock_llm_model_instance.supports_multimodal = True
     mock_get_model.return_value = mock_llm_model_instance
 
-    with pytest.raises(ModelInvocationError, match="Error invoking model test-model: Prompt error"):
+    with pytest.raises(ModelInvocationError, match="may have been billed"):
         _try_model("Test prompt", "test-model")
 
 
@@ -139,10 +140,10 @@ def test_try_model_failure_prompt_error(mock_get_model):
 def test_try_model_multimodal_check(mock_get_model):
     """Test model invocation with multimodal check."""
     mock_llm_model_instance = MagicMock(spec=llm.Model)
-    mock_llm_model_instance.supports_multimodal = False
+    mock_llm_model_instance.attachment_types = {"image/png"}
     mock_get_model.return_value = mock_llm_model_instance
 
-    mock_attachment = MagicMock(spec=llm.Attachment)
+    mock_attachment = llm.Attachment(type="image/jpeg", content=b"jpeg")
 
     with pytest.raises(
         ModelInvocationError,
@@ -160,49 +161,86 @@ def test_ask_success(mock_try_model):
     mock_try_model.assert_called_once_with("Hello", "model1", None)
 
 
-@patch("twat_llm.mallmo._try_model")
-def test_ask_fallback(mock_try_model):
-    """Test ask function with model fallback."""
-    mock_try_model.side_effect = [
-        ModelInvocationError("Failed model1"),
-        "Success from model2",
-    ]
-    result = ask("Hello", model_ids=["model1", "model2"])
-    assert result == "Success from model2"
-    assert mock_try_model.call_count == 2
+def test_openai_client_retries_disabled_for_this_call_only() -> None:
+    class FakeModel:
+        __module__ = "llm.default_plugins.openai_models"
+        get_client = MagicMock()
+
+        def prompt(self, prompt: str, *, attachments: None) -> MagicMock:
+            return self.get_client("fake")
+
+    model = FakeModel()
+    client = model.get_client.return_value
+    client.with_options.return_value.text.return_value = "reply"
+    with patch("llm.get_model", return_value=model):
+        assert ask("hi") == "reply"
+    client.with_options.assert_called_once_with(max_retries=0)
+    assert model.get_client is FakeModel.get_client
 
 
-@patch("twat_llm.mallmo._try_model", side_effect=ModelInvocationError("Model failed"))
-def test_ask_all_models_fail(mock_try_model):
-    """Test ask function when all models fail."""
-    with pytest.raises(LLMError, match=r"All models failed\. Last error: Model failed"):
-        ask("Hello", model_ids=["model1", "model2"])
-    # Each model is tried (DEFAULT_RETRY_ATTEMPTS + 1) times.
-    # Since _try_model itself is mocked here and raises immediately,
-    # it will be called once for each model in the list.
-    assert mock_try_model.call_count == 2
+def test_wrapped_connection_refusal_allows_fallback() -> None:
+    error = httpx.ConnectError("unavailable")
+    error.__cause__ = ConnectionRefusedError()
+    with patch("llm.get_model") as get_model:
+        get_model.return_value.prompt.return_value.text.side_effect = [error, "recovered"]
+        assert ask("hi") == "recovered"
 
 
-@patch("twat_llm.mallmo._prepare_media", return_value=b"imagedata")
-@patch("twat_llm.mallmo._try_model")
-@patch("twat_llm.mallmo.llm.Attachment")  # Mock the Attachment class itself
-def test_ask_with_media(mock_attachment_class, mock_try_model, mock_prepare_media):
-    """Test ask function with media paths."""
-    mock_try_model.return_value = "Response with media"
-    media_path = Path("dummy.jpg")
-
-    mock_attachment_instance = MagicMock()
-    mock_attachment_class.return_value = mock_attachment_instance
-
-    result = ask("Describe this image", media_paths=[media_path])
-    assert result == "Response with media"
-    mock_prepare_media.assert_called_once_with(media_path)
-    mock_attachment_class.assert_called_once_with(content=b"imagedata", content_type="image/jpeg")
-    mock_try_model.assert_called_once_with(
-        "Describe this image",
-        mallmo.DEFAULT_FALLBACK_MODELS[0],
-        [mock_attachment_instance],
+def _rejection(status: int) -> httpx.HTTPStatusError:
+    return httpx.HTTPStatusError(
+        "rejected", request=httpx.Request("POST", "https://example.invalid"), response=httpx.Response(status)
     )
+
+
+@pytest.mark.parametrize(
+    "error", [NeedsKeyException(), ConnectionRefusedError(), socket.gaierror(), _rejection(401), _rejection(429)]
+)
+def test_ask_fallback(error: Exception) -> None:
+    with patch("llm.get_model") as get_model:
+        model = get_model.return_value
+        model.prompt.return_value.text.side_effect = [error, "recovered"]
+        assert ask("hi", model_ids=["first", "second"]) == "recovered"
+        assert [call.args[0] for call in get_model.call_args_list] == ["first", "second"]
+
+
+@patch("llm.get_model", side_effect=llm.UnknownModelError("unknown"))
+def test_ask_all_models_fail(get_model: MagicMock) -> None:
+    with pytest.raises(LLMError, match="All models failed"):
+        ask("hi", model_ids=["first", "second"])
+    assert get_model.call_count == 2
+
+
+@pytest.mark.parametrize("error", [TimeoutError(), httpx.ReadError("broken"), _rejection(500), RuntimeError("429")])
+@pytest.mark.parametrize("mode", ["ask", "batch", "chain"])
+def test_uncertain_submission_stops(mode: str, error: Exception) -> None:
+    with patch("llm.get_model") as get_model, patch("twat_llm.mallmo.ProcessPoolExecutor") as pool:
+        pool.return_value.__enter__.return_value.map.side_effect = map
+        model = get_model.return_value
+        model.prompt.return_value.text.side_effect = error
+        with pytest.raises(LLMError, match="may have been billed"):
+            if mode == "batch":
+                ask_batch(["hi"])
+            elif mode == "chain":
+                ask_chain("hi", ["first", "second"])
+            else:
+                ask("hi")
+        model.prompt.assert_called_once()
+        get_model.assert_called_once()
+
+
+@patch("llm.get_model")
+def test_ask_with_media(get_model: MagicMock, tmp_path: Path) -> None:
+    image = tmp_path / "small.png"
+    Image.new("RGB", (4, 4)).save(image)
+    model = MagicMock(spec_set=llm.Model)
+    model.attachment_types = {"image/jpeg"}
+    model.prompt.return_value.text.return_value = "Image response"
+    get_model.return_value = model
+    assert ask("Describe", media_paths=[image]) == "Image response"
+    [attachment] = model.prompt.call_args.kwargs["attachments"]
+    assert isinstance(attachment, llm.Attachment)
+    assert attachment.type == "image/jpeg"
+    assert Image.open(io.BytesIO(attachment.content)).format == "JPEG"
 
 
 def test_process_step_string():
@@ -363,12 +401,7 @@ def test_cli_batch_prompt_output_file(mock_exit, mock_ask_batch, tmp_path, capsy
     mock_ask_batch.assert_called_once_with(["Prompt 1", "Prompt 2"], model_ids=None, num_processes=None)
     assert output_file_path.read_text() == "Response 1\nResponse 2\n"
     assert f"Batch output written to {output_file_path!s}" in mock_stdout.getvalue()
-    # We expect sys.exit(0) to be called if output_file is successfully written.
-    # However, cli() itself doesn't explicitly call sys.exit(0) on successful batch file write path.
-    # It falls through and sys.exit(0) is called by Fire if the function returns None.
-    # For now, let's assume no exit on this specific path unless an error occurs earlier.
-    # If Fire's behavior with sys.exit needs to be asserted, it's more complex.
-    # mock_exit.assert_called_once_with(0) # This might be too strict depending on Fire.
+    mock_exit.assert_not_called()
 
 
 @patch("sys.exit")  # Patch sys.exit
@@ -390,7 +423,7 @@ def test_cli_llm_error(mock_exit, mock_ask, capsys):
     mock_exit.assert_called_once_with(1)
 
 
-@patch("builtins.open", new_callable=mock_open)
+@patch("pathlib.Path.read_text")
 @patch("twat_llm.mallmo.ask_batch")
 @patch("sys.exit")  # Patch sys.exit
 def test_cli_batch_file_read_error(mock_exit, mock_ask_batch, mock_file_open, capsys):
@@ -416,3 +449,22 @@ def test_cli_batch_empty_file(mock_exit, mock_ask_batch, capsys, tmp_path):
     assert "No prompts found in batch file." in captured.err
     mock_ask_batch.assert_not_called()
     mock_exit.assert_called_once_with(0)
+
+
+@pytest.mark.parametrize("alias", ["same", "hardlink", "existing"])
+def test_legacy_batch_preflight(alias: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    source = tmp_path / "123"
+    source.write_text("prompt")
+    target = tmp_path / "answer"
+    if alias == "hardlink":
+        target.hardlink_to(source)
+    elif alias == "same":
+        target = source
+    else:
+        target.write_text("original")
+    with patch("twat_llm.mallmo.ask_batch") as batch, pytest.raises(SystemExit) as exc:
+        cli(batch_prompts_file=str(source), output_file=f"~/{target.name}", overwrite=alias != "existing")
+    assert exc.value.code == 1
+    batch.assert_not_called()
+    assert source.read_text() == "prompt"

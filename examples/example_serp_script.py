@@ -1,3 +1,4 @@
+# this_file: examples/example_serp_script.py
 """
 Example script to demonstrate web search using twat_llm.
 
@@ -37,14 +38,13 @@ except ImportError:
     raise
 
 
-def web_search_example(query: str):
+def web_search_example(query: str) -> None:
     """
     Demonstrates performing a web search and summarizing the results.
 
     Args:
         query: The search query string.
     """
-    logger.info(f"Attempting web search for query: \"{query}\"")
 
     # 1. Create WebSearchParams
     search_params = WebSearchParams(query=query)
@@ -59,7 +59,6 @@ def web_search_example(query: str):
 
     # 3. Call process_data
     try:
-        logger.info(f"Sending request with config: {search_action_config.model_dump_json(indent=2, exclude_none=True)}")
         result = process_data(search_action_config, debug=True) # Enable debug for more verbose logging
 
         logger.info("\n--- Web Search Result ---")
@@ -72,11 +71,9 @@ def web_search_example(query: str):
             print(f"Web search failed. Details: {result.get('details', 'No details provided.')}") # noqa: T201
 
     except ValueError as ve:
-        logger.error(f"Configuration or API error during web search: {ve}")
         print(f"Error: {ve}") # noqa: T201
         print("Please ensure SEARCH_API_KEY (e.g., for Brave Search) is set correctly in your environment or .env file.") # noqa: T201
     except Exception as e:
-        logger.exception(f"An unexpected error occurred during web search: {e}")
         print(f"An unexpected error occurred: {e}") # noqa: T201
 
 
@@ -106,4 +103,3 @@ if __name__ == "__main__":
 #    with your SEARCH_API_KEY (e.g., Brave Search API token):
 #    SEARCH_API_KEY="your_key_here"
 # 3. Run `python examples/example_serp_script.py`
-```

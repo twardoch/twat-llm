@@ -26,7 +26,7 @@ Send a prompt to an LLM and return the text reply.
 
 **Returns** `str` — the model's text response.
 
-**Raises** `LLMError` if every model in `model_ids` fails.
+**Raises** `LLMError` if all models reject the prompt or acceptance is uncertain. A timeout or response failure stops fallback because the request may have been billed. This applies to every prompt in batches and chains.
 
 ______________________________________________________________________
 
@@ -36,10 +36,11 @@ ______________________________________________________________________
 ask_chain(
     data: str,
     steps: Iterable[str | Callable | tuple[str | Callable, dict]],
+    model_ids: Sequence[str] | None = None,
 ) -> str
 ```
 
-Pipe `data` through a sequence of steps. Each step's output becomes the next step's input.
+Pipe `data` through a sequence of steps. Each step's output becomes the next step's input. When provided, `model_ids` applies to every prompt step.
 
 A step can be:
 

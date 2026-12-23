@@ -36,7 +36,7 @@ from twat_llm.twat_llm import (
 
 
 def main() -> None:
-    """CLI entry point for twat-llm — delegates to Fire dispatcher."""
+    """CLI entry point for twat-llm — delegates to the shared launcher."""
     from twat_llm.__main__ import main as _main
 
     _main()
