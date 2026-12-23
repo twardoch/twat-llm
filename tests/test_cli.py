@@ -25,10 +25,15 @@ def _module(*args: str) -> int:
     return 0
 
 
-@pytest.mark.parametrize("args", [(), ("--help",), ("--", "--version")])
+@pytest.mark.parametrize("args", [(), ("--help",)])
 def test_module_help(args: tuple[str, ...], capsys: pytest.CaptureFixture[str]) -> None:
     assert _module(*args) == 0
     assert "ask" in capsys.readouterr().out
+
+
+def test_module_separator_requires_command(capsys: pytest.CaptureFixture[str]) -> None:
+    assert _module("--", "--version") == 2
+    assert "Select a command before --" in capsys.readouterr().err
 
 
 def test_version_prints_once(capsys: pytest.CaptureFixture[str]) -> None:

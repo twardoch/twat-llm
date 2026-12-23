@@ -15,7 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Require Python 3.12 or later.
 - Require `twat>=3.0.0` for all command entry points and batch file publication. Numeric-looking paths and prompts stay text. Use full option names. Unknown, abbreviated and repeated options fail before execution, and `-h` or `--help` never runs a command.
-- Fall back only after a known failure before acceptance or an explicit HTTP 401 or 429 rejection. Timeouts and response errors stop the prompt with a possible billing warning, including in batches and chains.
+- Require proof of rejection before switching models. HTTP 401 or 429 must apply to the original POST. Errors after any response content stop the prompt with a billing warning, including in batches and chains.
+- Disable SDK retries for the bundled OpenAI models and their subclasses.
+- Validate arguments before running the person, web search and action configuration examples. Help and invalid arguments start no actions.
 - Batch output now requires `--overwrite` to replace an existing file.
 - The test suite runs offline.
 

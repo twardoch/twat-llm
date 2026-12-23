@@ -23,6 +23,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 try:
+    from twat.common.cli import run_cli
+
     # It's good practice to handle potential ImportError if the package structure changes
     # or if it's run from a place where the package isn't correctly installed/visible.
     from twat_llm import (
@@ -82,7 +84,8 @@ def enrich_person_example(linkedin_url: str) -> None:
         print(f"An unexpected error occurred: {e}") # noqa: T201
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Fetch and summarise the example LinkedIn profile."""
     # Replace with a public LinkedIn profile URL for testing
     # Note: Scraping LinkedIn profiles, even via an API like Proxycurl,
     # should be done in accordance with LinkedIn's ToS and Proxycurl's terms.
@@ -105,6 +108,10 @@ if __name__ == "__main__":
     print("\nPerson enrichment example finished.") # noqa: T201
     print("Ensure PROXYCURL_API_KEY is set in your environment or .env file.") # noqa: T201
     print("Ensure your `llm` library is configured with models for summarization.") # noqa: T201
+
+
+if __name__ == "__main__":
+    run_cli(main, name="python examples/example_people_script.py")
 
 # To run this example:
 # 1. Make sure twat-llm is installed (`pip install .` or `pip install twat-llm`)

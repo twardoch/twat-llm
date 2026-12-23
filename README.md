@@ -13,6 +13,8 @@ When you send a prompt, `twat-llm`:
 1. Sends the request over HTTPS to the provider's API.
 1. Returns the model's plain-text reply as a Python string.
 
+`twat-llm` disables automatic SDK retries for models that use the OpenAI client bundled with `llm`, including subclasses. Other plugins may retry internally. If a plugin exposes no retry control, `twat-llm` cannot prevent those retries or guarantee a single charge.
+
 ## Who is `twat-llm` for?
 
 This library is aimed at Python developers who need to:
@@ -302,7 +304,7 @@ The library's functionality is primarily organized into two main Python modules 
        - If `media_paths` are provided, `_prepare_media` is called for each path.
        - `_prepare_media` uses Pillow (`PIL`) to open images, and `_resize_image` to resize them (maintaining aspect ratio, converting to RGB, and saving as JPEG bytes) to a manageable size (default max 512x512). Video processing was previously included but has been removed for MVP streamlining.
        - Processed media are converted to `llm.Attachment` objects.
-     - **Model selection:** `ask` skips models that cannot accept the image and moves to the next model only for a missing key, unknown model, refused connection, DNS failure or HTTP 401 or 429 rejection. Uncertain failures stop the call. The same rules apply to each prompt in a chain or batch.
+     - **Model selection:** `ask` skips models that cannot accept the image. Before any response content arrives, it can switch models for a missing key, an unknown model, a refused connection, a DNS failure or an HTTP 401 or 429 rejection of the original POST. A failed poll, a partial reply followed by an error or an uncertain submission stops the call with a billing warning. The same rules apply to each prompt in a chain or batch.
      - **LLM Interaction:** Uses the `llm` library by Simon Willison to interact with the actual LLM APIs.
    - **`ask_chain(data, steps, model_ids=None)` Function:** The selected models apply to every prompt step.
      - Processes an iterable of `steps`. Each step can be:

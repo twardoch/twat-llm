@@ -28,6 +28,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 try:
+    from twat.common.cli import run_cli
+
     from twat_llm import (
         ActionConfig,
         ApiKeySettings, # To illustrate API key loading messages
@@ -115,13 +117,15 @@ def main_demonstration() -> None:
             "Set SEARCH_API_KEY environment variable or add to .env file for web search."
         )
 
-if __name__ == "__main__":
-    main_demonstration()
     print( # noqa: T201
         "\nRun complete. Ensure necessary API keys (PROXYCURL_API_KEY, SEARCH_API_KEY) "
         "are set in your environment or a .env file."
     )
     print("Also ensure your `llm` library is configured with models for summarization.") # noqa: T201
+
+
+if __name__ == "__main__":
+    run_cli(main_demonstration, name="python examples/run_action_config_example.py")
 
 # To run this example:
 # 1. Make sure twat-llm is installed (`pip install .` or `pip install twat-llm`)

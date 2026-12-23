@@ -38,7 +38,7 @@ import socket
 import sys
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from copy import copy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -163,40 +163,64 @@ class _RejectedError(ModelInvocationError):
     """The provider could not have accepted this prompt."""
 
 
+def _request_method(source: object) -> str | None:
+    # HTTPX raises RuntimeError when no request was attached.
+    with suppress(RuntimeError):
+        return getattr(getattr(source, "request", None), "method", None)
+    return None
+
+
+def _rejection_reason(exc: BaseException, model_id: str) -> str | None:
+    """Only a failure of the submission itself can justify fallback."""
+    # The SDK, HTTPX and httpcore each wrap connection failures.
+    while True:
+        response = getattr(exc, "response", None)
+        methods = {_request_method(exc), _request_method(response)} - {None}
+        if methods and methods != {"POST"}:
+            return None
+        if type(exc).__name__ not in {"APIConnectionError", "ConnectError"} or exc.__cause__ is None:
+            break
+        exc = exc.__cause__
+    status = getattr(exc, "status_code", None) or getattr(response, "status_code", None)
+    if methods and status in (401, 429):
+        return f"Model {model_id} rejected the request (HTTP {status})"
+    if isinstance(exc, llm.UnknownModelError):
+        return f"Unknown model: {model_id}"
+    if isinstance(exc, (NeedsKeyException, ConnectionRefusedError, socket.gaierror)):
+        return f"Cannot submit to {model_id}: {type(exc).__name__}"
+    return None
+
+
 def _try_model(prompt: str, model_id: str, attachments: list[llm.Attachment] | None = None) -> str:
-    """Submit once. llm may defer key lookup and submission until text()."""
+    """Submit once. llm may defer key lookup and submission until iteration."""
+    from llm.default_plugins.openai_models import _Shared as OpenAIModel
+
+    received = False
     try:
         model = llm.get_model(model_id)
         if attachments and any(item.type not in model.attachment_types for item in attachments):
             msg = f"Model {model_id} does not support multimodal inputs of this type."
             raise _RejectedError(msg)
-        if type(model).__module__ == "llm.default_plugins.openai_models":
+        if isinstance(model, OpenAIModel):
             # The bundled OpenAI client retries timeouts by default. Keep the registry instance intact.
             get_client = model.get_client
             model = copy(model)
-            model.get_client = lambda key: get_client(key).with_options(max_retries=0)
-        text = model.prompt(prompt, attachments=attachments).text()
+            model.get_client = lambda *args, **kwargs: get_client(*args, **kwargs).with_options(max_retries=0)
+        response = model.prompt(prompt, attachments=attachments)
+        # llm caches the text during iteration. Tool calls also prove acceptance.
+        events = getattr(response, "stream_events", None)
+        for _ in events() if events else response:
+            received = True
+        text = response.text()
         if text is None:
             msg = "Empty response"
             raise ValueError(msg)
         return text
     except _RejectedError:
         raise
-    except llm.UnknownModelError:
-        msg = f"Unknown model: {model_id}"
-        raise _RejectedError(msg) from None
     except Exception as exc:
-        cause = exc
-        # The SDK, HTTPX and httpcore each wrap connection failures.
-        while type(cause).__name__ in {"APIConnectionError", "ConnectError"} and cause.__cause__ is not None:
-            cause = cause.__cause__
-        if isinstance(cause, (NeedsKeyException, ConnectionRefusedError, socket.gaierror)):
-            msg = f"Cannot submit to {model_id}: {type(cause).__name__}"
-            raise _RejectedError(msg) from None
-        status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
-        if status in (401, 429):
-            msg = f"Model {model_id} rejected the request (HTTP {status})"
-            raise _RejectedError(msg) from None
+        if not received and (reason := _rejection_reason(exc, model_id)):
+            raise _RejectedError(reason) from None
         msg = f"Error invoking model {model_id} ({type(exc).__name__}). The request may have been billed."
         raise ModelInvocationError(msg) from None
 

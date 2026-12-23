@@ -25,6 +25,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 try:
+    from twat.common.cli import run_cli
+
     from twat_llm import (
         ActionConfig,
         WebSearchParams,
@@ -77,7 +79,8 @@ def web_search_example(query: str) -> None:
         print(f"An unexpected error occurred: {e}") # noqa: T201
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Search the web and summarise the example query."""
     example_query = "latest advancements in large language models"
 
     if "your_brave_search_api_key" in open(__file__).read(): # Basic check
@@ -96,6 +99,10 @@ if __name__ == "__main__":
     print("\nWeb search example finished.") # noqa: T201
     print("Ensure SEARCH_API_KEY (e.g., for Brave Search) is set in your environment or .env file.") # noqa: T201
     print("Ensure your `llm` library is configured with models for summarization.") # noqa: T201
+
+
+if __name__ == "__main__":
+    run_cli(main, name="python examples/example_serp_script.py")
 
 # To run this example:
 # 1. Make sure twat-llm is installed (`pip install .` or `pip install twat-llm`)

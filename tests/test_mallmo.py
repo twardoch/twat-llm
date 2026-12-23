@@ -2,9 +2,13 @@
 """Test suite for twat_llm.mallmo."""
 
 import socket
+from collections.abc import Iterator
 import httpx
 import pytest
+from llm.default_plugins.openai_models import Chat, Completion, Responses
 from llm.errors import NeedsKeyException
+from llm.parts import StreamEvent
+from openai import DefaultHttpxClient
 from unittest.mock import patch, MagicMock
 from pathlib import Path
 import io
@@ -161,21 +165,23 @@ def test_ask_success(mock_try_model):
     mock_try_model.assert_called_once_with("Hello", "model1", None)
 
 
-def test_openai_client_retries_disabled_for_this_call_only() -> None:
-    class FakeModel:
-        __module__ = "llm.default_plugins.openai_models"
-        get_client = MagicMock()
+@pytest.mark.parametrize("base", [Chat, Completion, Responses])
+def test_openai_client_retries_disabled_for_this_call_only(base: type) -> None:
+    class Plugin(base):
+        pass
 
-        def prompt(self, prompt: str, *, attachments: None) -> MagicMock:
-            return self.get_client("fake")
-
-    model = FakeModel()
-    client = model.get_client.return_value
-    client.with_options.return_value.text.return_value = "reply"
-    with patch("llm.get_model", return_value=model):
-        assert ask("hi") == "reply"
-    client.with_options.assert_called_once_with(max_retries=0)
-    assert model.get_client is FakeModel.get_client
+    model = Plugin("offline", key="fake")
+    original = model.get_client
+    with (
+        patch("llm.get_model", return_value=model) as get_model,
+        patch.object(DefaultHttpxClient, "send", side_effect=httpx.ReadTimeout("timeout")) as send,
+        patch("time.sleep"),
+        pytest.raises(ModelInvocationError, match="may have been billed"),
+    ):
+        ask("hi", model_ids=["first", "second"])
+    assert [call.args[0].method for call in send.call_args_list] == ["POST"]
+    get_model.assert_called_once_with("first")
+    assert model.get_client == original
 
 
 def test_wrapped_connection_refusal_allows_fallback() -> None:
@@ -186,14 +192,72 @@ def test_wrapped_connection_refusal_allows_fallback() -> None:
         assert ask("hi") == "recovered"
 
 
-def _rejection(status: int) -> httpx.HTTPStatusError:
+def _rejection(status: int, method: str = "POST") -> httpx.HTTPStatusError:
     return httpx.HTTPStatusError(
-        "rejected", request=httpx.Request("POST", "https://example.invalid"), response=httpx.Response(status)
+        "rejected", request=httpx.Request(method, "https://example.invalid"), response=httpx.Response(status)
     )
 
 
+class ResponseError(Exception):
+    def __init__(self, request: httpx.Request | None = None) -> None:
+        self.response = httpx.Response(429, request=request)
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_refused_poll_does_not_allow_fallback(wrapped: bool) -> None:
+    error = httpx.ConnectError("unavailable", request=httpx.Request("GET", "https://example.invalid"))
+    error.__cause__ = ConnectionRefusedError()
+    if wrapped:
+        outer = httpx.ConnectError("wrapped")
+        outer.__cause__ = error
+        error = outer
+    with patch("llm.get_model") as get_model:
+        get_model.return_value.prompt.side_effect = error
+        with pytest.raises(ModelInvocationError, match="may have been billed"):
+            ask("hi", model_ids=["first", "second"])
+        get_model.assert_called_once_with("first")
+
+
 @pytest.mark.parametrize(
-    "error", [NeedsKeyException(), ConnectionRefusedError(), socket.gaierror(), _rejection(401), _rejection(429)]
+    ("chunk", "error"),
+    [
+        (None, _rejection(401, "GET")),
+        (None, _rejection(429, "GET")),
+        (None, ResponseError()),
+        ("partial", _rejection(429, "GET")),
+        ("partial", _rejection(401)),
+        ("partial", ConnectionRefusedError()),
+        ("partial", socket.gaierror()),
+        ("partial", NeedsKeyException()),
+        ("partial", llm.UnknownModelError()),
+        (StreamEvent(type="tool_call_name", chunk="lookup"), _rejection(429)),
+    ],
+)
+def test_unproven_rejection_stops(chunk: str | StreamEvent | None, error: Exception) -> None:
+    class StreamingModel(llm.Model):
+        model_id = "first"
+
+        def execute(self, *args: object, **kwargs: object) -> Iterator[str | StreamEvent]:
+            if chunk is not None:
+                yield chunk
+            raise error
+
+    with patch("llm.get_model", return_value=StreamingModel()) as get_model:
+        with pytest.raises(ModelInvocationError, match="may have been billed"):
+            ask("bill once", model_ids=["first", "second"])
+        get_model.assert_called_once_with("first")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        NeedsKeyException(),
+        ConnectionRefusedError(),
+        socket.gaierror(),
+        _rejection(401),
+        _rejection(429),
+        ResponseError(httpx.Request("POST", "https://example.invalid")),
+    ],
 )
 def test_ask_fallback(error: Exception) -> None:
     with patch("llm.get_model") as get_model:
