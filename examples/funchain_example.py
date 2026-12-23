@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# this_file: examples/funchain_example.py
 """
 Example script to demonstrate the ask_chain functionality from twat_llm.mallmo.
 
@@ -21,6 +22,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 try:
+    from twat.common.cli import run_cli
     from twat_llm.mallmo import ask_chain, LLMError
 except ImportError:
     logger.error("Failed to import ask_chain from twat_llm.mallmo. Ensure 'twat-llm' is installed and accessible.")
@@ -33,7 +35,7 @@ def to_lower_case(text_input: str) -> str:
     return text_input.lower()
 
 
-def main():
+def main() -> None:
     """Runs the ask_chain example."""
     initial_data = "My name is Adam Twardoch"
     logger.info(f"Initial data for chain: '{initial_data}'")
@@ -64,8 +66,9 @@ def main():
         logger.exception(f"An unexpected error occurred: {e}")
         print(f"An unexpected error occurred: {e}")
 
-
-if __name__ == "__main__":
-    main()
     print("\nFunChain example finished.")
     print("Ensure your `llm` library is configured with models for the prompt steps.")
+
+
+if __name__ == "__main__":
+    run_cli(main, name="python examples/funchain_example.py")

@@ -187,9 +187,14 @@ def test_openai_client_retries_disabled_for_this_call_only(base: type) -> None:
 def test_wrapped_connection_refusal_allows_fallback() -> None:
     error = httpx.ConnectError("unavailable")
     error.__cause__ = ConnectionRefusedError()
-    with patch("llm.get_model") as get_model:
-        get_model.return_value.prompt.return_value.text.side_effect = [error, "recovered"]
-        assert ask("hi") == "recovered"
+    second = MagicMock()
+    second.prompt.return_value.text.return_value = "recovered"
+    with (
+        patch("llm.get_model", side_effect=[Chat("first", key="fake"), second]),
+        patch.object(DefaultHttpxClient, "send", side_effect=error) as send,
+    ):
+        assert ask("hi", model_ids=["first", "second"]) == "recovered"
+    send.assert_called_once()
 
 
 def _rejection(status: int, method: str = "POST") -> httpx.HTTPStatusError:
@@ -201,6 +206,46 @@ def _rejection(status: int, method: str = "POST") -> httpx.HTTPStatusError:
 class ResponseError(Exception):
     def __init__(self, request: httpx.Request | None = None) -> None:
         self.response = httpx.Response(429, request=request)
+
+
+@pytest.mark.parametrize("failure", ["429", "refused"])
+def test_failed_post_poll_stops_after_acceptance(failure: str) -> None:
+    requests: list[tuple[str, str]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.url.path == "/start":
+            return httpx.Response(202, request=request)
+        if request.url.path == "/poll":
+            if failure == "refused":
+                raise httpx.ConnectError(failure, request=request) from ConnectionRefusedError()
+            return httpx.Response(429, request=request)
+        return httpx.Response(200, request=request, text="second reply")
+
+    transport = httpx.MockTransport(handle)
+
+    def post(path: str) -> httpx.Response:
+        request = httpx.Request("POST", f"https://example.invalid/{path}")
+        return transport.handle_request(request).raise_for_status()
+
+    class PollingModel(llm.Model):
+        model_id = "first"
+
+        def execute(self, *args: object, **kwargs: object) -> Iterator[str]:
+            post("start")
+            yield post("poll").text
+
+    class SecondModel(llm.Model):
+        model_id = "second"
+
+        def execute(self, *args: object, **kwargs: object) -> Iterator[str]:
+            yield post("second").text
+
+    with patch("llm.get_model", side_effect=[PollingModel(), SecondModel()]) as get_model:
+        with pytest.raises(ModelInvocationError, match="may have been billed"):
+            ask("bill once", model_ids=["first", "second"])
+        get_model.assert_called_once_with("first")
+    assert requests == [("POST", "/start"), ("POST", "/poll")]
 
 
 @pytest.mark.parametrize("wrapped", [False, True])
@@ -223,6 +268,10 @@ def test_refused_poll_does_not_allow_fallback(wrapped: bool) -> None:
     [
         (None, _rejection(401, "GET")),
         (None, _rejection(429, "GET")),
+        (None, _rejection(401)),
+        (None, _rejection(429)),
+        (None, ConnectionRefusedError()),
+        (None, socket.gaierror()),
         (None, ResponseError()),
         ("partial", _rejection(429, "GET")),
         ("partial", _rejection(401)),
@@ -256,13 +305,14 @@ def test_unproven_rejection_stops(chunk: str | StreamEvent | None, error: Except
         socket.gaierror(),
         _rejection(401),
         _rejection(429),
+        ResponseError(),
         ResponseError(httpx.Request("POST", "https://example.invalid")),
     ],
 )
 def test_ask_fallback(error: Exception) -> None:
-    with patch("llm.get_model") as get_model:
-        model = get_model.return_value
-        model.prompt.return_value.text.side_effect = [error, "recovered"]
+    model = MagicMock(spec=llm.Model) if isinstance(error, NeedsKeyException) else Chat("offline", key="fake")
+    with patch("llm.get_model", return_value=model) as get_model, patch.object(model, "prompt") as prompt:
+        prompt.return_value.text.side_effect = [error, "recovered"]
         assert ask("hi", model_ids=["first", "second"]) == "recovered"
         assert [call.args[0] for call in get_model.call_args_list] == ["first", "second"]
 
