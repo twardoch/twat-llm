@@ -39,6 +39,7 @@ def test_command_when_flag_is_not_boolean_then_refused_before_work(
 def test_batch_refuses_input_even_with_overwrite(target: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Windows expands ~ from this
     prompts = tmp_path / "prompts.txt"
     prompts.write_text("hello\n")
     Path("hard").hardlink_to(prompts)

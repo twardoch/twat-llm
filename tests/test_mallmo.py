@@ -573,6 +573,7 @@ def test_cli_batch_empty_file(mock_exit, mock_ask_batch, capsys, tmp_path):
 @pytest.mark.parametrize("alias", ["same", "hardlink", "existing"])
 def test_legacy_batch_preflight(alias: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Windows expands ~ from this
     source = tmp_path / "123"
     source.write_text("prompt")
     target = tmp_path / "answer"
