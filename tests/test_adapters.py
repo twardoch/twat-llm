@@ -1,3 +1,4 @@
+# this_file: tests/test_adapters.py
 """Tests for stable twat_text adapter functions."""
 
 from __future__ import annotations

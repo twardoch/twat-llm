@@ -337,7 +337,6 @@ The library's functionality is primarily organized into two main Python modules 
   - Project metadata (name, version, author, license, etc.).
   - Core dependencies and optional extras (`[project.dependencies]`, `[project.optional-dependencies]`).
   - Build system configuration (`[build-system]`).
-  - Hatch environment and script configurations (`[tool.hatch.envs]`).
   - Tool configurations for Ruff (linter), MyPy (type checker), Pytest, and Coverage.
 - **API Keys:** As detailed in the Installation section, API keys for external services (`PROXYCURL_API_KEY`, `SEARCH_API_KEY`) and LLM providers (via the `llm` library) are managed through environment variables, often facilitated by a `.env` file and loaded by `pydantic-settings`.
 

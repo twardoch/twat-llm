@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# this_file: src/twat_llm/mallmo.py
 """mallmo: Minimal LLM helper built on Simon Willison's ``llm`` library.
 
 ``llm`` (https://llm.datasette.io) is a CLI and Python library that talks to

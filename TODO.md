@@ -1,1 +1,3 @@
-# TODO\n\n- [ ] Check the examples in `examples/` against the current API.\n
+# TODO
+
+- [ ] Check the examples in `examples/` against the current API.

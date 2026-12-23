@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# this_file: src/twat_llm/twat_llm.py
 """twat_llm: High-level LLM actions with structured input/output.
 
 What is an LLM?
