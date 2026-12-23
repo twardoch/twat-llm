@@ -98,7 +98,7 @@ def _ask_chain(
 
 
 def _describe(
-    path: Path,
+    path: str,  # Path would turn an empty argument into the current folder
     prompt: str = media.DESCRIBE_PROMPT,
     model: str | None = None,
     verbose: bool = False,
@@ -115,7 +115,7 @@ def _describe(
     return media.describe_media(path, prompt, model_ids=[model] if model else None)
 
 
-def _rename(*paths: Path, model: str | None = None, apply: bool = False, verbose: bool = False) -> None:
+def _rename(*paths: str, model: str | None = None, apply: bool = False, verbose: bool = False) -> None:
     """Name images and videos after what they show. Prints old -> new unless --apply is given.
 
     The preview asks the model about every file, which can cost money, and saves the replies.
@@ -124,7 +124,8 @@ def _rename(*paths: Path, model: str | None = None, apply: bool = False, verbose
     never replaced: a taken name gets a number.
 
     Args:
-        paths: Files, or folders to scan without their subfolders, hidden files and symbolic links.
+        paths: Files, or folders to scan without their subfolders, hidden files, symbolic links
+            and files that already have such a name.
         model: Model ID to use (default: gpt-4o-mini with fallbacks).
         apply: Rename the files instead of only showing the new names.
         verbose: Enable debug logging.

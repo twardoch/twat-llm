@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `video` extra installs `twat-video` for both commands. Videos also need FFmpeg.
 - `describe_media` and `rename_media` for Python. `python-slugify` is a new dependency.
 
+### Fixed
+
+- `ask` turns photos upright, following their EXIF orientation, before sending them.
+
 ## [3.0.0]
 
 ### Changed

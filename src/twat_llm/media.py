@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import stat
 import sys
 from contextlib import suppress
 from hashlib import sha256
@@ -14,7 +16,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
 
 import llm
-from PIL import Image
+from PIL import Image, ImageOps
 from twat.common.files import atomic_output
 
 from twat_llm.mallmo import IMAGE_SUFFIXES, LLMError, ask
@@ -33,6 +35,28 @@ NAMING_PROMPT = (
 )
 
 
+class _OutputLostError(RuntimeError):
+    """Nobody can see the new names any more."""
+
+
+def _input_path(path: str | Path) -> Path:
+    if not str(path):
+        msg = "Empty path. Is a shell variable unset?"
+        raise ValueError(msg)
+    return Path(path).expanduser()
+
+
+def _require_content(path: Path) -> None:
+    """Opening a named pipe would wait forever, and an empty file has nothing to show."""
+    status = path.stat()
+    if not stat.S_ISREG(status.st_mode):
+        msg = f"Not a regular file: {path}"
+        raise ValueError(msg)
+    if not status.st_size:
+        msg = f"Empty file, perhaps left by an interrupted rename: {path}"
+        raise ValueError(msg)
+
+
 def _twat_video() -> tuple[Any, Any]:
     try:
         from twat_video import ffmpeg, frames
@@ -45,8 +69,14 @@ def _twat_video() -> tuple[Any, Any]:
 def _middle_frame(path: Path, folder: str) -> Path:
     """Save the middle frame with square pixels, as models ignore the pixel shape."""
     _, frames = _twat_video()
+    # The frame is named after the video, so a long name would not fit.
+    video = Path(folder) / f"video{path.suffix}"
+    try:
+        video.symlink_to(path.resolve())
+    except OSError:  # Windows may not permit links
+        video = path
     # One evenly spaced sample is the middle frame. It seeks, so long videos stay fast.
-    frame: Path = frames.sample_frames(path, folder, count=1)[0].outputs[0]
+    frame: Path = frames.sample_frames(video, folder, count=1)[0].outputs[0]
     with Image.open(frame) as image:
         # FFmpeg stores the pixel shape, after any rotation, as a density without a unit.
         across, down = image.info.get("jfif_density", (1, 1)) if image.info.get("jfif_unit") == 0 else (1, 1)
@@ -63,7 +93,8 @@ def describe_media(path: str | Path, prompt: str = DESCRIBE_PROMPT, *, model_ids
 
     :func:`ask` sends the picture and decides whether another model may be tried.
     """
-    source = Path(path).expanduser()
+    source = _input_path(path)
+    _require_content(source)
     if source.suffix.lower() in VIDEO_SUFFIXES:
         with TemporaryDirectory() as folder:
             text = ask(prompt, model_ids=model_ids, media_paths=[_middle_frame(source, folder)])
@@ -87,7 +118,13 @@ def _name_parts(path: Path) -> tuple[str, str]:
         msg = f"Unsupported media file type: {suffix or 'none'}"
         raise ValueError(msg)
     with Image.open(path) as image:
-        return f"{image.width}x{image.height}--", ""
+        upright = ImageOps.exif_transpose(image)
+        return f"{upright.width}x{upright.height}--", ""
+
+
+def _is_named(path: Path, head: str, tail: str) -> bool:
+    """Whether the file already has a name of this kind, perhaps numbered, with the right size."""
+    return re.fullmatch(rf"{re.escape(head)}[a-z0-9]+(-[a-z0-9]+)*{re.escape(tail)}(-\d+)?", path.stem) is not None
 
 
 def _words(text: str) -> str:
@@ -104,7 +141,7 @@ def _words(text: str) -> str:
 def _saved_reply(path: Path, model_ids: Sequence[str] | None) -> Path:
     """Where the reply for this exact file, model and prompt is kept until the rename."""
     status = path.stat()
-    key = [str(_location(path)), status.st_size, status.st_mtime_ns, list(model_ids or ()), NAMING_PROMPT]
+    key = [_entry(path), status.st_ino, status.st_size, status.st_mtime_ns, list(model_ids or ()), NAMING_PROMPT]
     return llm.user_dir() / "twat-llm-names" / f"{sha256(json.dumps(key).encode()).hexdigest()}.txt"
 
 
@@ -114,6 +151,9 @@ def _naming_words(path: Path, model_ids: Sequence[str] | None, saved: Path, *, r
             return _words(saved.read_text(encoding="utf-8"))
     words = _words(describe_media(path, NAMING_PROMPT, model_ids=model_ids))
     try:
+        saved.parent.mkdir(exist_ok=True)
+        saved.touch(mode=0o600)  # atomic_output keeps the mode of the file it replaces
+        saved.chmod(0o600)
         with atomic_output(saved, overwrite=True) as temp:
             temp.write_text(words, encoding="utf-8")
     except OSError as exc:
@@ -144,30 +184,67 @@ def _location(path: Path) -> Path:
     return path.parent.resolve() / path.name
 
 
-def _place(path: Path, stem: str, claimed: set[str], *, apply: bool) -> Path:
-    """Pick the first free name and, with `apply`, move the file there."""
+def _entry(path: Path) -> str:
+    """The location as a key that treats names differing only in letter case as one."""
+    return str(_location(path)).casefold()
+
+
+def _same_entry(path: Path, target: Path) -> bool:
+    """Whether the existing `target` is `path` in other letter case, not a separate hard link."""
+    return (
+        _entry(path) == _entry(target)
+        and os.path.samestat(path.lstat(), target.lstat())
+        and target.name not in os.listdir(target.parent)
+    )
+
+
+def _announce(path: Path, target: Path) -> None:
+    """Show both names, escaping what the output cannot encode."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    line = f"{path} -> {target.name}".encode(encoding, "backslashreplace").decode(encoding)
+    try:
+        print(line, flush=True)
+    except (OSError, ValueError) as exc:
+        msg = f"Standard output is closed. Stopped before {path}"
+        raise _OutputLostError(msg) from exc
+
+
+def _place(path: Path, stem: str, claimed: set[str], *, apply: bool) -> None:
+    """Pick the first free name, show it and, with `apply`, move the file there."""
     for number in count():
         target = path.with_name(f"{stem}-{number}{path.suffix}" if number else f"{stem}{path.suffix}")
         if target.name == path.name:
-            break
-        key = str(_location(target)).casefold()
-        if key in claimed or os.path.lexists(target):
+            _announce(path, target)
+            return
+        exists = os.path.lexists(target)
+        respelled = exists and _same_entry(path, target)
+        taken = exists or _entry(target) in claimed - {_entry(path)}
+        if taken and not respelled:
             continue
+        _announce(path, target)
         if apply:
             try:
-                _move(path, target)
+                (os.rename if respelled else _move)(path, target)
             except FileExistsError:
+                print(f"Name taken in the meantime: {target}", file=sys.stderr)
                 continue
-        claimed.add(key)
-        break
-    return target
+        claimed.add(_entry(target))
+        return
 
 
-def _find_media(paths: Iterable[str | Path]) -> list[Path]:
-    """Expand folders, one level deep, and list each file once."""
-    found: dict[Path, Path] = {}
-    for item in paths:
-        path = Path(item).expanduser()
+def _identity(path: Path) -> tuple[object, ...]:
+    """Recognize a file named twice, also in other letter case. Links with names of their own stay apart."""
+    try:
+        status = path.lstat()
+    except OSError:
+        return (path,)
+    return status.st_dev, status.st_ino, _entry(path)
+
+
+def _find_media(paths: Iterable[str | Path]) -> dict[Path, bool]:
+    """Expand folders, one level deep. The value tells whether the file was named explicitly."""
+    found: dict[tuple[object, ...], tuple[Path, bool]] = {}
+    for path in [_input_path(item) for item in paths]:
         for file in sorted(path.iterdir()) if path.is_dir() else [path]:
             if file is not path:
                 if file.name.startswith(".") or file.suffix.lower() not in IMAGE_SUFFIXES | VIDEO_SUFFIXES:
@@ -177,11 +254,13 @@ def _find_media(paths: Iterable[str | Path]) -> list[Path]:
                     continue
                 if not file.is_file():
                     continue
-            found.setdefault(_location(file), file)
+            key = _identity(file)
+            if file is path or key not in found:
+                found[key] = (file, file is path)
     if not found:
         msg = "No images or videos to rename"
         raise ValueError(msg)
-    return list(found.values())
+    return dict(found.values())
 
 
 def rename_media(paths: Iterable[str | Path], *, model_ids: Sequence[str] | None = None, apply: bool = False) -> None:
@@ -189,24 +268,33 @@ def rename_media(paths: Iterable[str | Path], *, model_ids: Sequence[str] | None
 
     Names look like `640x480--red-car-photo.jpg` or `1920x1080--red-car-photo--12s-25.00f.mp4`.
     A preview always asks the model. `apply` reuses the reply for a previewed file that has not
-    changed. Existing files are never replaced. A failed file does not stop the others, but the
-    call then ends with a RuntimeError.
+    changed. Existing files are never replaced. Files found in a folder that already have such a
+    name are left alone. A failed file does not stop the others, but the call then ends with a
+    RuntimeError.
     """
     files = _find_media(paths)
+    if sys.stdout is None or sys.stdout.closed:
+        msg = "Standard output is closed, so the new names cannot be shown"
+        raise _OutputLostError(msg)
     # Names that become free on the way stay taken, so that `apply` gives the previewed names.
-    claimed = {str(_location(file)).casefold() for file in files}
+    claimed = {_entry(file) for file in files}
     failures = 0
-    for path in files:
+    for path, explicit in files.items():
         try:
+            _require_content(path)
             head, tail = _name_parts(path)  # an unreadable file must not cost a model call
+            if not explicit and _is_named(path, head, tail):
+                print(f"Already named: {path}", file=sys.stderr)
+                continue
             saved = _saved_reply(path, model_ids)
             words = _naming_words(path, model_ids, saved, reuse=apply)
-            target = _place(path, f"{head}{words}{tail}", claimed, apply=apply)
+            _place(path, f"{head}{words}{tail}", claimed, apply=apply)
+        except _OutputLostError:
+            raise
         except Exception as exc:
             failures += 1
             print(f"Failed: {path}: {exc}", file=sys.stderr)
             continue
-        print(f"{path} -> {target.name}", flush=True)
         if apply:
             with suppress(OSError):
                 saved.unlink(missing_ok=True)

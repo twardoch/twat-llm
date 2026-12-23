@@ -45,7 +45,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import llm
 from llm.errors import NeedsKeyException
-from PIL import Image
+from PIL import Image, ImageOps
 from PIL.Image import Resampling
 from twat.common.cli import run_cli
 from twat.common.files import atomic_output, check_output
@@ -84,8 +84,9 @@ class BatchProcessingError(LLMError):
 
 
 def _resize_image(image: Image.Image, max_size: tuple[int, int] = (512, 512)) -> bytes:
-    """Resize an image while maintaining aspect ratio."""
+    """Turn an image upright and resize it while maintaining aspect ratio."""
     try:
+        image = ImageOps.exif_transpose(image)
         # Ensure image is in RGB mode for JPEG saving
         if image.mode != "RGB":
             image = image.convert("RGB")

@@ -59,6 +59,15 @@ def test_resize_image():
     assert img_from_bytes.mode == "RGB"
 
 
+def test_ask_sends_turned_photo_upright(tmp_path: Path) -> None:
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    path = tmp_path / "a.jpg"
+    Image.new("RGB", (64, 48)).save(path, exif=exif)
+    with Image.open(io.BytesIO(_prepare_media(path))) as sent:
+        assert sent.size == (48, 64)
+
+
 # Tests for _extract_middle_frame removed as the function itself was removed.
 # - test_extract_middle_frame_success
 # - test_extract_middle_frame_open_fail

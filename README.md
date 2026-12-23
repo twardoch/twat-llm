@@ -118,9 +118,10 @@ clip.mp4 -> 1920x1080--red-car-bright-photo--12s-25.00f.mp4
 ```
 
 - Without `--apply`, nothing is renamed. The preview does ask the model about every file, which can cost money.
-- `--apply` with the same model reuses the previewed reply for each file that has not changed, and asks only about the others. Running the preview again asks again. Replies wait in the `twat-llm-names` folder inside the `llm` user directory until their files are renamed.
-- Existing files are never replaced. A taken name gets a number.
-- Folder scans skip subfolders, hidden files and symbolic links.
+- `--apply` with the same model reuses the previewed reply for each file that has not changed, and asks only about the others. Running the preview again asks again. Each reply is deleted when `--apply` renames its file. If you never apply a preview, or change the file or the model first, its reply stays in the `twat-llm-names` folder inside the `llm` user directory. Only you can read the replies, and you can delete the folder at any time.
+- Existing files are never replaced. A taken name gets a number. Do not let another program write to the same new name at the moment of the rename: that is not guarded against.
+- Folder scans skip subfolders, hidden files, symbolic links and files that already have such a name with the right size. Name a file explicitly to rename it again.
+- Each new name is printed before its file is renamed. If the output closes, no more files are renamed.
 - If a file fails, the others continue and the command exits with status 1.
 
 From Python, use `describe_media(path, prompt, model_ids=...)` and `rename_media(paths, model_ids=..., apply=...)`.
