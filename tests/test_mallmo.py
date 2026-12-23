@@ -83,7 +83,7 @@ def test_prepare_media_video_unsupported():
 
 def test_prepare_media_unsupported_type():
     """Test preparing an unsupported file type."""
-    with pytest.raises(MediaProcessingError, match="Unsupported media file type: .txt"):
+    with pytest.raises(MediaProcessingError, match=r"Unsupported media file type: \.txt"):
         _prepare_media(Path("test.txt"))
 
 
@@ -174,7 +174,7 @@ def test_ask_fallback(mock_try_model):
 @patch("twat_llm.mallmo._try_model", side_effect=ModelInvocationError("Model failed"))
 def test_ask_all_models_fail(mock_try_model):
     """Test ask function when all models fail."""
-    with pytest.raises(LLMError, match="All models failed. Last error: Model failed"):
+    with pytest.raises(LLMError, match=r"All models failed\. Last error: Model failed"):
         ask("Hello", model_ids=["model1", "model2"])
     # Each model is tried (DEFAULT_RETRY_ATTEMPTS + 1) times.
     # Since _try_model itself is mocked here and raises immediately,

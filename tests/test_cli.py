@@ -131,10 +131,12 @@ def test_cmd_helpers_importable() -> None:
         [
             sys.executable,
             "-c",
-            "from twat_llm.__main__ import ("
-            "cmd_ask, cmd_complete, cmd_ask_batch, cmd_ask_chain, "
-            "cmd_list_models, cmd_version, main, COMMANDS"
-            "); assert set(COMMANDS) == {'ask','complete','ask-batch','ask-chain','list-models','version'}",
+            (
+                "from twat_llm.__main__ import ("
+                "cmd_ask, cmd_complete, cmd_ask_batch, cmd_ask_chain, "
+                "cmd_list_models, cmd_version, main, COMMANDS"
+                "); assert set(COMMANDS) == {'ask','complete','ask-batch','ask-chain','list-models','version'}"
+            ),
         ],
         capture_output=True,
         text=True,

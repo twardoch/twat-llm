@@ -8,6 +8,8 @@ import os
 import re
 import io
 from pathlib import Path
+from pydantic import ValidationError
+from twat_llm.mallmo import LLMError, MediaProcessingError
 from unittest.mock import patch, MagicMock
 import concurrent.futures
 
@@ -122,7 +124,7 @@ class TestErrorHandling:
         """Test graceful handling of LLM failures."""
         mock_get_model.side_effect = Exception("LLM service unavailable")
 
-        with pytest.raises(Exception):
+        with pytest.raises(LLMError):
             ask("Test prompt")
 
     def test_missing_api_keys(self):
@@ -232,7 +234,7 @@ class TestSecurityAndValidation:
         from twat_llm.mallmo import _prepare_media
 
         # Test with non-existent file
-        with pytest.raises(Exception):
+        with pytest.raises(MediaProcessingError):
             _prepare_media(Path("/nonexistent/file.jpg"))
 
     def test_parameter_validation(self):
@@ -247,5 +249,5 @@ class TestSecurityAndValidation:
         assert search_params.query == "test query"
 
         # Test parameter constraints
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             WebSearchParams(query="")  # Empty query might be invalid

@@ -283,7 +283,7 @@ class TestLatencyBenchmarks:
             try:
                 benchmark(ask, "Error handling prompt")
                 # May succeed or fail depending on fallback logic
-            except Exception:
+            except Exception:  # noqa: S110
                 # Error handling latency is still measurable
                 pass
 
