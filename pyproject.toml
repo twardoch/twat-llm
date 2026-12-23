@@ -47,14 +47,12 @@ name = "twat-llm"
 dynamic = ["version"] # Version is determined dynamically from VCS
 description = "LLM integration for twat"
 readme = "README.md"
-requires-python = ">=3.10" # Minimum Python version required
+requires-python = ">=3.12"
 license = "MIT"
 keywords = ["llm", "ai", "nlp", "text-processing"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
@@ -64,7 +62,6 @@ dependencies = [
   "twat>=1.8.1",              # Main twat package
   "pydantic>=2.0.0",          # For data validation and settings management
   "pydantic-settings>=2.0.0", # For settings management (e.g., .env files)
-  "rich>=13.0.0",             # For rich text and beautiful formatting in the terminal
   "httpx>=0.25.0",            # HTTP client for making API requests
   "llm>=0.8",                 # LLM library by Simon Willison
   "Pillow>=9.0.0",            # For image processing (PIL)
@@ -127,20 +124,13 @@ docs = [
   "mkdocs-material>=9.5.0",
   "mkdocstrings[python]>=0.27.0",
 ]
-# All optional dependencies combined
-all = [
-  "twat>=1.8.1",
-  "llm>=0.8",
-  "Pillow>=9.0.0",
-  "tenacity>=8.0.0",
-  "opencv-python-headless>=4.0.0",
-  "twat-fs[all]>=2.7.7",
-]
+# No optional runtime features yet.
+all = []
+
 #------------------------------------------------------------------------------
 # HATCH CONFIGURATION
 # Configuration for the Hatch build system and environments.
 #------------------------------------------------------------------------------
-fs = ["twat-fs[all]>=2.7.7"]
 [tool.hatch.version]
 source = "vcs"
 
@@ -150,45 +140,8 @@ version_scheme = "post-release"
 [tool.hatch.build.hooks.vcs]
 version-file = "src/twat_llm/__version__.py"
 
-[tool.hatch.envs.default]
-dependencies = [
-  "pytest",       # Testing framework
-  "pytest-cov",   # Coverage reporting
-  "mypy>=1.15.0", # Static type checker
-  "ruff>=0.9.6",  # Fast Python linter
-
-]
-
-[tool.hatch.envs.default.scripts]
-test = "pytest {args:tests}"
-test-cov = "pytest --cov-report=term-missing --cov-config=pyproject.toml --cov=src/twat_llm --cov=tests {args:tests}"
-type-check = "mypy src/twat_llm tests"
-lint = ["ruff check src/twat_llm tests", "ruff format src/twat_llm tests"]
-
-[[tool.hatch.envs.all.matrix]]
-python = ["3.10", "3.11", "3.12"]
-
-[tool.hatch.envs.lint]
-detached = true # Run in isolated environment
-dependencies = [
-  "mypy>=1.15.0", # Static type checker
-  "ruff>=0.9.6",  # Fast Python linter
-
-]
-
-[tool.hatch.envs.lint.scripts]
-typing = "mypy --install-types --non-interactive {args:src/twat_llm tests}"
-style = ["ruff check {args:.}", "ruff format {args:.}"]
-fmt = ["ruff format {args:.}", "ruff check --fix {args:.}"]
-fix = ["ruff check --fix --unsafe-fixes {args:.}", "ruff format {args:.}"]
-all = ["style", "typing"]
-
-#------------------------------------------------------------------------------
-# CODE QUALITY TOOLS
-# Configuration for linting, formatting, and code quality enforcement.
-#------------------------------------------------------------------------------
 [tool.ruff]
-target-version = "py310"
+target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
@@ -252,7 +205,7 @@ ignore = [
 "tests/*" = ["S101"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
@@ -291,15 +244,6 @@ extra-dependencies = [
   "pytest-benchmark[histogram]>=5.1.0",
   "pytest-mock>=3.12.0",
 ]
-
-[tool.hatch.envs.test]
-dependencies = ["twat-llm[test]"]
-
-[tool.hatch.envs.test.scripts]
-test = "python -m pytest -n auto {args:tests}"
-test-cov = "python -m pytest -n auto --cov-report=term-missing --cov-config=pyproject.toml --cov=src/twat_llm --cov=tests {args:tests}"
-bench = "python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only"
-bench-save = "python -m pytest -v -p no:briefcase tests/test_benchmark.py --benchmark-only --benchmark-json=benchmark/results.json"
 
 [tool.pytest.ini_options]
 markers = [

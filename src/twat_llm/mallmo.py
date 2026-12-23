@@ -374,7 +374,7 @@ def ask_batch(
         raise BatchProcessingError(msg) from e
 
 
-def cli(
+def cli(  # noqa: PLR0917
     prompt: str | None = None,
     model: str | None = None,
     media: list[str] | None = None,

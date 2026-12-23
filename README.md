@@ -34,36 +34,14 @@ This library is aimed at Python developers who need to:
 - **Efficient Batch Processing:** Capability to process multiple prompts in parallel for improved performance (`mallmo.ask_batch`).
 - **Media Handling:** Utilities for processing and attaching images to LLM prompts.
 - **Stable Text Adapter:** `summarize_text`, `rewrite_text`, `extract_structured_data`, and `classify_text` provide a narrow boundary used by `twat_text`.
-- **Robust Development Practices:** Built with modern Python (3.10+), using Hatch for project management, Ruff for linting, MyPy for type checking, and a comprehensive test suite with Pytest.
+- **Robust Development Practices:** Built with modern Python (3.12+), using Hatch for project management, Ruff for linting, MyPy for type checking, and a comprehensive test suite with Pytest.
 
 ## Installation
 
-You can install `twat-llm` directly from PyPI using pip:
+Requires Python 3.12 or later.
 
 ```bash
-pip install twat-llm
-```
-
-This command installs the core package and its essential runtime dependencies.
-
-### Optional Dependencies (Extras)
-
-`twat-llm` defines optional dependencies for development and testing. You can install these extras as needed:
-
-- **`dev`**: Includes tools for development such as `ruff` (linter/formatter), `mypy` (static type checker), and `pre-commit`.
-- **`test`**: Includes `pytest` and related plugins for running the test suite.
-- **`all`**: Installs all optional dependencies.
-
-To install with specific extras:
-
-```bash
-pip install "twat-llm[dev,test]"
-```
-
-Or to install everything including all optional features and development tools:
-
-```bash
-pip install "twat-llm[all]"
+uv pip install twat-llm
 ```
 
 ### API Key Configuration
@@ -107,55 +85,18 @@ OPENAI_API_KEY="your_openai_api_key_here"
 
 ### Command-Line Interface (CLI)
 
-The `mallmo` module provides a CLI for direct LLM interactions, powered by `python-fire`. You can access it by running `python -m twat_llm.mallmo`.
-
-**Basic Prompts:**
-
-Send a simple prompt to the default LLM:
-
 ```bash
-python -m twat_llm.mallmo --prompt "What is the capital of Canada?"
+twat-llm ask "What is the capital of Canada?"
+twat-llm ask "What is in this image?" --media='["photo.jpg"]'
+twat-llm ask "Translate hello to Spanish" --model=gpt-4o-mini
+twat-llm complete "Once upon a time"
+twat-llm ask-batch prompts.txt --output_file=responses.txt --processes=4
+twat-llm ask-chain "input text" --steps='["Summarise this","Translate to French"]'
+twat-llm list-models
+twat-llm version
 ```
 
-Specify a model to use (ensure it's supported by your `llm` library configuration):
-
-```bash
-python -m twat_llm.mallmo --prompt "Translate 'hello' to Spanish" --model gpt-4o-mini
-```
-
-**Prompts with Media:**
-
-Ask a question about an image:
-
-```bash
-python -m twat_llm.mallmo --prompt "What is in this image?" --media path/to/your/image.jpg
-```
-
-*(Supported image formats include JPG, PNG, GIF, BMP, WEBP, TIFF.)*
-
-**Batch Processing:**
-
-Process multiple prompts from a file (one prompt per line):
-
-```bash
-# prompts.txt:
-# What is 2+2?
-# Summarize the concept of photosynthesis.
-
-python -m twat_llm.mallmo --batch_prompts_file prompts.txt
-```
-
-Save batch output to a file:
-
-```bash
-python -m twat_llm.mallmo --batch_prompts_file prompts.txt --output_file responses.txt
-```
-
-Specify number of parallel processes for batch execution:
-
-```bash
-python -m twat_llm.mallmo --batch_prompts_file prompts.txt --processes 4
-```
+`twat llm ...` takes the same arguments. `twat-llm-ask`, `twat-llm-complete`, `twat-llm-ask-batch`, `twat-llm-ask-chain`, `twat-llm-list-models` and `twat-llm-version` are shortcuts. Images may be JPG, PNG, GIF, BMP, WEBP or TIFF.
 
 ### Programmatic Usage
 
@@ -402,110 +343,17 @@ The library's functionality is primarily organized into two main Python modules 
 
 This structure allows `twat-llm` to offer both easy-to-use high-level abstractions for common tasks and more powerful, granular control for custom LLM workflows.
 
-## Development & Contribution Guidelines
+## Development
 
-We welcome contributions to `twat-llm`! To ensure a smooth development process and maintain code quality, please follow these guidelines.
+```bash
+uvx hatch test
+uvx ruff check --no-fix src tests
+uvx ruff format --check src tests
+uv build
+```
 
-### Setting Up Your Development Environment
+The test suite is offline: models, keys and sockets are replaced in `tests/conftest.py`. Releases are cut from `vMAJOR.MINOR.PATCH` git tags, see `publish.sh`.
 
-This project uses [Hatch](https://hatch.pypa.io/) for project management, dependency management, and running development tasks. [uv](https://github.com/astral-sh/uv) is often used by Hatch under the hood for faster environment setup if available.
+## License
 
-1. **Install Hatch and uv (Recommended):**
-   If you don't have them, install Hatch (and optionally uv, though Hatch may manage it). Using `pipx` is recommended for CLI tools:
-
-   ```bash
-   pipx install hatch
-   pipx install uv # Optional, but recommended for speed with Hatch
-   ```
-
-   Alternatively, use pip:
-
-   ```bash
-   pip install --user hatch uv
-   ```
-
-1. **Activate the Hatch Environment:**
-   Navigate to the project's root directory and run:
-
-   ```bash
-   hatch shell
-   ```
-
-   This command creates a virtual environment (or reuses an existing one managed by Hatch) and installs all project dependencies, including development tools specified in `pyproject.toml`.
-
-### Code Style and Quality
-
-Consistent code style and high quality are maintained using the following tools:
-
-- **Linting and Formatting (Ruff):**
-  [Ruff](https://beta.ruff.rs/docs/) is used as an extremely fast Python linter and formatter.
-
-  - Check for style issues: `hatch run lint:style`
-  - Format code automatically: `hatch run lint:fmt` (runs `ruff format` and `ruff check --fix`)
-  - Run all lint checks: `hatch run lint:all` (includes style and type checking)
-    Configuration for Ruff can be found in `pyproject.toml` under `[tool.ruff]`.
-
-- **Type Checking (MyPy):**
-  [MyPy](http://mypy-lang.org/) is used for static type checking to catch type errors before runtime.
-
-  - Run type checks: `hatch run lint:typing`
-  - MyPy configuration is in `pyproject.toml` under `[tool.mypy]`.
-
-- **Pre-commit Hooks:**
-  This project uses pre-commit hooks to automatically run linters and type checkers on staged files before they are committed. This helps catch issues early.
-
-  1. Install pre-commit: `pip install pre-commit`
-  1. Install the hooks: `pre-commit install`
-     Now, Ruff and MyPy will run automatically when you `git commit`. Configuration is in `.pre-commit-config.yaml`.
-
-### Testing
-
-A comprehensive test suite is crucial for ensuring reliability.
-
-- **Running Tests (Pytest):**
-  [Pytest](https://docs.pytest.org/) is used as the testing framework.
-  - Run all tests: `hatch run test` (or simply `pytest` within the Hatch shell)
-  - Run tests with coverage report: `hatch run test:test-cov`
-  - Test files are located in the `tests/` directory and should follow the `test_*.py` naming convention.
-- **Writing Tests:**
-  - New features or bug fixes **must** include corresponding tests.
-  - Aim for high test coverage. Check the coverage report generated by `hatch run test:test-cov`.
-
-### Contribution Workflow
-
-1. **Fork the Repository:** Create a fork of the `twat-llm` repository on GitHub.
-1. **Clone Your Fork:** Clone your forked repository to your local machine.
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/twat-llm.git
-   cd twat-llm
-   ```
-1. **Create a Branch:** Create a new branch for your feature or bug fix. Use a descriptive name (e.g., `feature/add-new-service` or `fix/resolve-api-error`).
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-1. **Develop:**
-   - Make your code changes.
-   - Ensure your code adheres to the project's style guidelines (Ruff will help).
-   - Add type hints for all new functions, methods, and classes.
-1. **Test:** Write new tests for your changes and ensure all tests pass (`hatch run test:test-cov`).
-1. **Lint and Type Check:** Run `hatch run lint:all` and fix any reported issues. Ensure pre-commit hooks also pass.
-1. **Commit Your Changes:** Use clear and descriptive commit messages. Consider following the [Conventional Commits](https://www.conventionalcommits.org/) specification.
-   ```bash
-   git add .
-   git commit -m "feat: Add support for X service"
-   ```
-1. **Push to Your Fork:** Push your changes to your forked repository.
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-1. **Create a Pull Request (PR):** Open a pull request from your branch in your fork to the `main` branch of the original `twardoch/twat-llm` repository.
-   - Provide a clear title and a detailed description of your changes in the PR.
-   - Link any relevant issues.
-
-### Versioning
-
-This project uses `hatch-vcs` for versioning, which means the package version is dynamically determined from Git tags. Releases should follow [Semantic Versioning (SemVer)](https://semver.org/).
-
-### `AGENTS.MD` / `CLAUDE.MD`
-
-Currently, no project-specific `AGENTS.MD` or `CLAUDE.MD` file with overriding instructions has been identified. Please adhere to the general guidelines outlined in this README. If such a file is introduced later, its instructions will take precedence for the scope it defines.
+MIT
