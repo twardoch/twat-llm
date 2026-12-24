@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-24
+
+### Documentation
+
+- The code is the same as in the previous version.
+- `AGENTS.md` describes the layout, rules, checks and release of this package.
+- Finished and outdated entries are gone from the planning files.
+
 ## [3.0.1] - 2026-12-23
 
 ### Added
@@ -49,7 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use `llm` attachment types and send resized images as JPEG attachments.
 - Keep credentials out of debug and example logs. Isolate tests from dotenv files and check the benchmark's recovery response on every run.
 
-## [Unreleased]
+## Before 3.0.0
 
 ### Fixed
 
@@ -83,7 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added missing newline at end of files
 - Updated `.gitignore` to exclude `_private` directory
 
-## [Unreleased]
+## Before 3.0.0
 
 ### Added
 
